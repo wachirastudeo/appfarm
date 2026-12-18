@@ -1,6 +1,9 @@
 "use client"
-import { useEffect, useMemo, useState } from "react"
+import OrchardIcon from "./OrchardIcon"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { FinanceType, FinanceCategory, INCOME_CATEGORIES, EXPENSE_CATEGORIES, useAppData } from "@/lib/store"
+import { getLocalDateInputValue } from "@/lib/calendar"
+import { FieldError } from "@/components/ui/field"
 import { validateDate, validateNumber, validateText } from "@/lib/form-validation"
 import { Plus, Trash2, TrendingUp, TrendingDown, Wallet, X, Search, Filter, CalendarDays, ReceiptText, Tags, Layers, ChevronLeft, ChevronRight, Download } from "lucide-react"
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts"
@@ -32,6 +35,17 @@ function monthKey(date: Date) {
 
 export default function Finance({ data, addFinance, deleteFinance, onPrint }: Props) {
   const [showForm, setShowForm] = useState(false)
+  const [error, setError] = useState<{ field: string; message: string } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  useEffect(() => {
+    if (showForm) {
+      setError(null)
+      setSaved(false)
+      formRef.current?.scrollIntoView({ block: "start" })
+    }
+  }, [showForm])
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [typeFilter, setTypeFilter] = useState<FinanceType | "all">("all")
   const [plotFilter, setPlotFilter] = useState("all")
@@ -45,7 +59,7 @@ export default function Finance({ data, addFinance, deleteFinance, onPrint }: Pr
     setCurrentPage(1)
   }, [typeFilter, plotFilter, categoryFilter, rangeFilter, search])
   const [form, setForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: getLocalDateInputValue(),
     type: "expense" as FinanceType,
     category: "ปุ๋ย" as FinanceCategory,
     amount: 0,
@@ -53,22 +67,29 @@ export default function Finance({ data, addFinance, deleteFinance, onPrint }: Pr
     plotId: data.plots[0]?.id ?? "",
   })
 
-  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k: string, v: unknown) => {
+    setForm(f => ({ ...f, [k]: v }))
+    if (error?.field === k) setError(null)
+  }
   const categories = form.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
   const allCategories = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES].filter((v, i, arr) => arr.indexOf(v) === i)
 
   const handleAdd = () => {
-    const description = validateText("รายละเอียด", form.description, { required: true, maxLength: 240 })
+    const description = validateText("รายละเอียด", form.description, { required: true, maxLength: 240, allowMultiline: true })
     const amount = validateNumber("จำนวนเงิน", form.amount, { min: 0.01, max: 100000000 })
     const date = validateDate("วันที่", form.date)
-    const invalid = [description, amount, date].find(result => !result.ok)
-    if (invalid && !invalid.ok) {
-      alert(invalid.message)
-      return
+    for (const [field, result] of [["amount", amount], ["date", date], ["description", description]] as const) {
+      if (!result.ok) {
+        setError({ field, message: result.message })
+        document.getElementById(`finance-${field}`)?.focus()
+        return
+      }
     }
-    addFinance({ ...form, description: description.value, amount: amount.value, date: new Date(date.value).toISOString() })
-    setForm({ date: new Date().toISOString().split("T")[0], type: "expense", category: "ปุ๋ย", amount: 0, description: "", plotId: data.plots[0]?.id ?? "" })
+    setError(null)
+    addFinance({ ...form, description: description.value, amount: amount.value, date: new Date(`${date.value}T00:00:00`).toISOString() })
+    setForm({ date: getLocalDateInputValue(), type: "expense", category: "ปุ๋ย", amount: 0, description: "", plotId: data.plots[0]?.id ?? "" })
     setShowForm(false)
+    setSaved(true)
   }
 
   const plotName = (id?: string) => id ? (data.plots.find(p => p.id === id)?.name ?? id) : "ไม่ระบุ"
@@ -146,9 +167,8 @@ export default function Finance({ data, addFinance, deleteFinance, onPrint }: Pr
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(255,255,255,0.22),transparent_16rem)]" />
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-white/70">Orchard Finance</p>
-            <h2 className="text-2xl font-black leading-tight">การเงินสวน</h2>
-            <p className="mt-1 text-sm font-medium text-white/70">ติดตามรายรับ รายจ่าย กำไร และต้นทุนแยกตามแปลง</p>
+            <h2 className="orchard-title"><OrchardIcon name="finance" size={40} />การเงินสวน</h2>
+            <p className="orchard-description text-white/90">ติดตามรายรับ รายจ่าย กำไร และต้นทุนแยกตามแปลง</p>
           </div>
           <div className="flex gap-2 flex-wrap items-center">
             <div className="relative">
@@ -211,42 +231,59 @@ export default function Finance({ data, addFinance, deleteFinance, onPrint }: Pr
         ))}
       </div>
 
+      <p role="status" className={saved ? "text-sm font-bold text-primary" : "sr-only"}>{saved ? "บันทึกรายการเรียบร้อยแล้ว" : ""}</p>
       {showForm && (
-        <div className="rounded-2xl border border-[#B9DCC8] bg-white p-4 shadow-[0_12px_30px_rgba(20,107,62,0.10)] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-black text-foreground">บันทึกรายการ</h3>
-            <button onClick={() => setShowForm(false)}><X size={18} className="text-[#527060]" /></button>
+        <form ref={formRef} noValidate onSubmit={e => { e.preventDefault(); handleAdd() }} className="orchard-form scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-black text-foreground">บันทึกรายการ</h3>
+              <p className="mt-1 text-sm text-muted-foreground">เลือกประเภทรายการ แล้วกรอกจำนวนเงินและรายละเอียด</p>
+            </div>
+            <button type="button" aria-label="ปิดแบบฟอร์ม" className="shrink-0 w-12 rounded-xl text-muted-foreground hover:bg-muted" onClick={() => setShowForm(false)}><X size={20} className="mx-auto" /></button>
           </div>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#B9DCC8] bg-[#E7F3EC] p-1.5">
-            <button
-              onClick={() => { set("type", "income"); set("category", "ขายผล") }}
-              className={`rounded-xl py-3 text-sm font-black transition-all ${form.type === "income" ? "bg-emerald-600 text-white shadow-[0_12px_28px_rgba(5,150,105,0.28)]" : "bg-white/70 text-[#146B3E] hover:bg-white"}`}
-            >
-              รายรับ
-            </button>
-            <button
-              onClick={() => { set("type", "expense"); set("category", "ปุ๋ย") }}
-              className={`rounded-xl py-3 text-sm font-black transition-all ${form.type === "expense" ? "bg-rose-600 text-white shadow-[0_12px_28px_rgba(225,29,72,0.26)]" : "bg-white/70 text-[#7A3F52] hover:bg-white"}`}
-            >
-              รายจ่าย
-            </button>
+          <fieldset className="space-y-2">
+            <legend className="font-bold">ประเภทรายการ</legend>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" aria-pressed={form.type === "income"} onClick={() => { set("type", "income"); set("category", "ขายผล") }} className={`rounded-xl border px-3 py-3 font-bold ${form.type === "income" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}>รายรับ</button>
+              <button type="button" aria-pressed={form.type === "expense"} onClick={() => { set("type", "expense"); set("category", "ปุ๋ย") }} className={`rounded-xl border px-3 py-3 font-bold ${form.type === "expense" ? "border-rose-600 bg-rose-600 text-white" : "border-border bg-background text-foreground"}`}>รายจ่าย</button>
+            </div>
+          </fieldset>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="finance-amount" className="block font-bold">จำนวนเงิน (บาท) *</label>
+              <input id="finance-amount" required type="number" inputMode="decimal" value={form.amount || ""} onChange={e => set("amount", e.target.value === "" ? 0 : Number(e.target.value))} aria-invalid={error?.field === "amount"} aria-describedby={error?.field === "amount" ? "finance-amount-error" : undefined} className="rounded-xl border px-4 py-3 font-bold" min={0.01} max={100000000} step="0.01" placeholder="เช่น 1500" />
+              {error?.field === "amount" && <FieldError id="finance-amount-error">{error.message}</FieldError>}
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="finance-date" className="block font-bold">วันที่ *</label>
+              <input id="finance-date" required type="date" value={form.date} onChange={e => set("date", e.target.value)} onInput={e => set("date", e.currentTarget.value)} aria-invalid={error?.field === "date"} aria-describedby={error?.field === "date" ? "finance-date-error" : undefined} className="rounded-xl border px-4 py-3 font-bold" />
+              {error?.field === "date" && <FieldError id="finance-date-error">{error.message}</FieldError>}
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="date" value={form.date} onChange={e => set("date", e.target.value)} className="rounded-xl border border-[#B9DCC8] bg-[#F7FBF8] px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-primary/40" />
-            <input type="number" value={form.amount || ""} onChange={e => set("amount", Number(e.target.value))} className="rounded-xl border border-[#B9DCC8] bg-[#F7FBF8] px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-primary/40" min={0} max={100000000} step="0.01" placeholder="จำนวนเงิน" />
+          <fieldset className="space-y-2">
+            <legend className="font-bold">หมวดหมู่</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {categories.map(c => <button key={c} type="button" aria-pressed={form.category === c} onClick={() => set("category", c)} className={`rounded-xl border px-3 py-2 text-sm font-bold ${form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}>{c}</button>)}
+            </div>
+          </fieldset>
+          <div className="space-y-1.5">
+            <label htmlFor="finance-plotId" className="block font-bold">แปลง (ไม่บังคับ)</label>
+            <select id="finance-plotId" value={form.plotId} onChange={e => set("plotId", e.target.value)} className="rounded-xl border px-4 py-3 font-bold">
+              <option value="">ไม่ระบุแปลง</option>
+              {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map(c => (
-              <button key={c} onClick={() => set("category", c)} className={`rounded-xl border px-3 py-2 text-sm font-bold ${form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-[#B9DCC8] text-[#527060]"}`}>{c}</button>
-            ))}
+          <div className="space-y-1.5">
+            <label htmlFor="finance-description" className="block font-bold">รายละเอียด *</label>
+            <textarea id="finance-description" required maxLength={240} value={form.description} onChange={e => set("description", e.target.value)} rows={3} aria-invalid={error?.field === "description"} aria-describedby={error?.field === "description" ? "finance-description-error" : "finance-description-hint"} className="resize-y rounded-xl border px-4 py-3 font-medium" placeholder="เช่น ซื้อปุ๋ย 2 กระสอบ" />
+            <p id="finance-description-hint" className="text-sm text-muted-foreground">ไม่เกิน 240 ตัวอักษร</p>
+            {error?.field === "description" && <FieldError id="finance-description-error">{error.message}</FieldError>}
           </div>
-          <select value={form.plotId} onChange={e => set("plotId", e.target.value)} className="w-full rounded-xl border border-[#B9DCC8] bg-[#F7FBF8] px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-primary/40">
-            <option value="">ไม่ระบุแปลง</option>
-            {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <textarea value={form.description} onChange={e => set("description", e.target.value)} rows={2} className="w-full resize-none rounded-xl border border-[#B9DCC8] bg-[#F7FBF8] px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/40" placeholder="รายละเอียด..." />
-          <button onClick={handleAdd} className="w-full rounded-xl bg-primary py-3 text-sm font-black text-primary-foreground hover:bg-[#0F5A34]">บันทึกรายการ</button>
-        </div>
+          <div className="orchard-form-actions">
+            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-border bg-background px-3 font-bold text-foreground">ยกเลิก</button>
+            <button type="submit" className="rounded-xl bg-primary px-3 font-black text-primary-foreground active:scale-[0.98]">บันทึกรายการ</button>
+          </div>
+        </form>
       )}
 
       <div className="rounded-2xl border border-[#B9DCC8] bg-white p-3 sm:p-4 shadow-[0_12px_30px_rgba(20,107,62,0.10)]">

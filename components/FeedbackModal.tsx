@@ -101,7 +101,7 @@ export default function FeedbackModal({ isOpen, onClose }: Props) {
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E7F3EC] dark:bg-[#1D3A29] text-[#146B3E] dark:text-[#72C08A]">
               <MessageSquare size={24} />
             </div>
-            <h3 className="text-xl font-black text-foreground sm:text-2xl">ติดต่อผู้พัฒนา / ส่งข้อมูล</h3>
+            <h3 className="orchard-section-title text-foreground">ติดต่อผู้พัฒนา</h3>
             <p className="mt-1 text-xs font-semibold text-muted-foreground leading-relaxed">
               มีข้อสงสัย ข้อเสนอแนะ หรือรายงานปัญหา? ส่งหาพวกเรา Wachira Studio ได้เลยครับ
             </p>

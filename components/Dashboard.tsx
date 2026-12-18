@@ -1,12 +1,14 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 import { useMemo, useState, useEffect, useRef } from "react"
+import { getLocalDateInputValue } from "@/lib/calendar"
 import { AppData, Task, ActivityType, ACTIVITY_LABELS, FLOWER_STAGE_LABELS, FlowerStage } from "@/lib/store"
 import { validateDate, validateText } from "@/lib/form-validation"
 import {
   Droplets, Wind, TrendingUp, TrendingDown, ListTodo, Sun, CloudSun, CloudRain,
   Sprout, Zap, Scissors, PackageSearch, ClipboardList, MoreHorizontal, Plus, X, Check, MapPin,
   AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, ExternalLink,
-  Layers, DollarSign, HeartPulse, Info
+  HeartPulse, Info
 } from "lucide-react"
 import Image from "next/image"
 import { useEscapeToClose } from "@/hooks/useEscapeToClose"
@@ -40,7 +42,7 @@ function StatCard({
   value,
   sub,
   color = "text-primary",
-  bgColor = "bg-primary/10",
+  bgColor = "bg-teal-600",
   badge,
   onClick,
 }: {
@@ -60,8 +62,8 @@ function StatCard({
       className={`${styles.control} dashboard-stat-card group relative flex min-w-0 flex-col justify-between rounded-2xl border border-border/80 bg-card p-4 text-left shadow-xs hover:border-primary/40 active:scale-[0.98] sm:p-6`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${bgColor} ring-1 ring-black/5 dark:ring-white/10`}>
-          <Icon size={22} className={color} aria-hidden="true" />
+        <div className={`orchard-icon size-11 ${bgColor}`}>
+          <Icon size={23} strokeWidth={2.2} aria-hidden="true" />
         </div>
         {badge && (
           <span
@@ -115,6 +117,7 @@ const ACTIVITY_ICONS: Record<string, React.ElementType> = {
   fertilize: Sprout,
   spray: Zap,
   water: Droplets,
+  rain: CloudRain,
   prune: Scissors,
   harvest: PackageSearch,
   inspect: ClipboardList,
@@ -125,6 +128,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
   fertilize: "text-emerald-600 bg-emerald-500/10",
   spray: "text-amber-600 bg-amber-500/10",
   water: "text-blue-600 bg-blue-500/10",
+  rain: "text-indigo-500 bg-indigo-500/10",
   prune: "text-orange-600 bg-orange-500/10",
   harvest: "text-primary bg-primary/10",
   inspect: "text-purple-600 bg-purple-500/10",
@@ -478,8 +482,9 @@ export default function Dashboard({
     }
   }, [activityForm.plotId, data.plots])
 
+  const isWaterOrRain = activityForm.activityType === "rain" || activityForm.activityType === "water"
   const handleQuickActivityAdd = () => {
-    const description = validateText("รายละเอียด", activityForm.description, { required: true, maxLength: 500, allowMultiline: true })
+    const description = validateText("รายละเอียด", activityForm.description, { required: !isWaterOrRain, maxLength: 500, allowMultiline: true })
     const date = validateDate("วันที่", activityForm.date)
     if (!description.ok || !date.ok) {
       alert(!description.ok ? description.message : date.message)
@@ -558,7 +563,7 @@ export default function Dashboard({
       {/* 1. Hero & Weather Overview */}
       <div className="dashboard-hero relative overflow-hidden rounded-3xl border border-border/80 bg-card shadow-sm transition-all">
         {/* Banner Cover Image */}
-        <div className="relative isolate flex min-h-64 w-full items-end overflow-hidden sm:min-h-72">
+        <div className="relative isolate flex min-h-52 w-full items-end overflow-hidden sm:min-h-56">
           <Image
             src={coverImage || "/images/durian-banner.avif"}
             alt="สวนทุเรียน"
@@ -568,7 +573,7 @@ export default function Dashboard({
             style={{ objectPosition: coverPosition || "center 40%" }}
             priority
           />
-          <div className="absolute inset-0 bg-black/60" />
+          <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(4,44,34,.92),rgba(4,44,34,.35)),linear-gradient(0deg,rgba(3,28,22,.7),transparent)]" />
           
           <div className="relative w-full p-4 sm:p-6 text-white flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="min-w-0 max-w-[680px]">
@@ -579,7 +584,7 @@ export default function Dashboard({
                 สวัสดีคุณ{userName?.trim() || "ชาวสวน"}
               </h1>
               <p className={`${styles.body} mt-2 text-white/90`}>
-                ดูภาพรวมสวน แล้ววางแผนงานที่ต้องทำวันนี้
+                ดูภาพรวมสวน แล้วเพิ่มงานวันนี้
               </p>
               <button
                 type="button"
@@ -697,7 +702,7 @@ export default function Dashboard({
           value={`${pendingTasks} งาน`}
           sub={pendingTasks > 0 ? "มีงานที่ต้องติดตาม" : "จัดการเรียบร้อยทั้งหมด"}
           color="text-amber-600 dark:text-amber-400"
-          bgColor="bg-amber-500/10"
+          bgColor="bg-orange-600"
         />
 
         <StatCard
@@ -707,7 +712,7 @@ export default function Dashboard({
           value={`${totalTrees} ต้น`}
           sub={`${totalArea} ไร่ (${data.plots.length} แปลง)`}
           color="text-primary"
-          bgColor="bg-primary/10"
+          bgColor="bg-teal-600"
         />
 
         <StatCard
@@ -717,7 +722,7 @@ export default function Dashboard({
           value={`฿${thisMonthIncome.toLocaleString()}`}
           sub="ยอดขายผลผลิต"
           color="text-emerald-600 dark:text-emerald-400"
-          bgColor="bg-emerald-500/10"
+          bgColor="bg-emerald-600"
         />
 
         <StatCard
@@ -731,22 +736,32 @@ export default function Dashboard({
             positive: thisMonthNet >= 0,
           }}
           color="text-rose-600 dark:text-rose-400"
-          bgColor="bg-rose-500/10"
+          bgColor="bg-rose-600"
         />
       </div>
 
-      {/* 3. Quick Action Hub (ปุ่มทางลัดสร้างงาน / บันทึกสวน / การเงิน / แปลง) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+      <section aria-label="ทางลัด" className="space-y-3">
+        <h2 className="orchard-section-title text-foreground">ทางลัดในสวน</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {(["water", "rain"] as const).map(type => {
+            return (
+              <button key={type} onClick={() => {
+                setActivityForm({ date: getLocalDateInputValue(), plotId: data.plots[0]?.id ?? "", activityType: type, description: "" })
+                setEntryModal("activity")
+              }} className={`flex items-center gap-2 rounded-2xl p-3 text-left text-white transition hover:brightness-110 ${type === "water" ? "bg-linear-to-br from-cyan-800 to-blue-950" : "bg-linear-to-br from-indigo-700 to-violet-950"}`}>
+                <OrchardIcon name={type} size={34} />
+                <span className="text-sm font-bold">{ACTIVITY_LABELS[type]}</span>
+              </button>
+            )
+          })}
         <button
           onClick={() => setEntryModal("task")}
           className="dashboard-quick-action group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-border/80 bg-card p-3 sm:p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-500/50 hover:bg-amber-500/5 active:scale-[0.98]"
         >
-          <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-            <ListTodo size={18} className="sm:w-5 sm:h-5" />
-          </div>
+          <OrchardIcon name="operations" size={34} />
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-black text-foreground truncate">เพิ่มงานด่วน</p>
-            <p className="text-[11px] font-medium text-muted-foreground truncate">สร้างกำหนดการ</p>
+            <p className="text-xs sm:text-sm font-black text-foreground truncate">เพิ่มงาน</p>
+            <p className="text-[11px] font-medium text-muted-foreground truncate">กำหนดวันทำงาน</p>
           </div>
         </button>
 
@@ -756,12 +771,10 @@ export default function Dashboard({
           }}
           className="dashboard-quick-action group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-border/80 bg-card p-3 sm:p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/50 hover:bg-emerald-500/5 active:scale-[0.98]"
         >
-          <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-            <Sprout size={18} className="sm:w-5 sm:h-5" />
-          </div>
+          <OrchardIcon name="activities" size={34} />
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-black text-foreground truncate">บันทึกสวน</p>
-            <p className="text-[11px] font-medium text-muted-foreground truncate">ใส่ปุ๋ย/พ่นยา/รดน้ำ</p>
+            <p className="text-[11px] font-medium text-muted-foreground truncate">ใส่ปุ๋ย / พ่นยา</p>
           </div>
         </button>
 
@@ -769,9 +782,7 @@ export default function Dashboard({
           onClick={() => onNavigate?.("finance")}
           className="dashboard-quick-action group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-border/80 bg-card p-3 sm:p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 active:scale-[0.98]"
         >
-          <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-            <DollarSign size={18} className="sm:w-5 sm:h-5" />
-          </div>
+          <OrchardIcon name="finance" size={34} />
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-black text-foreground truncate">บันทึกเงิน</p>
             <p className="text-[11px] font-medium text-muted-foreground truncate">รายรับ-รายจ่าย</p>
@@ -782,9 +793,7 @@ export default function Dashboard({
           onClick={() => onNavigate?.("plots")}
           className="dashboard-quick-action group flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-border/80 bg-card p-3 sm:p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-500/50 hover:bg-blue-500/5 active:scale-[0.98]"
         >
-          <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-            <Layers size={18} className="sm:w-5 sm:h-5" />
-          </div>
+          <OrchardIcon name="plots" size={34} />
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-black text-foreground truncate">จัดการแปลง</p>
             <p className="text-[11px] font-medium text-muted-foreground truncate">{data.plots.length} แปลง · {totalTrees} ต้น</p>
@@ -792,9 +801,10 @@ export default function Dashboard({
         </button>
       </div>
 
-      {/* 4. Tasks (สร้างกำหนดการ) กับ Activities (บันทึกสวน) อยู่ต่อกันทันที */}
+      </section>
+      {/* 4. Tasks (เพิ่มงาน) กับ Activities (บันทึกสวน) อยู่ต่อกันทันที */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {/* Section 4.1: งานที่ต้องทำ & สร้างกำหนดการ */}
+        {/* Section 4.1: งานที่ต้องทำ & เพิ่มงาน */}
         <div className="dashboard-panel rounded-3xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
             <h3 className="font-black text-foreground text-base sm:text-lg flex items-center gap-2.5">
@@ -808,7 +818,7 @@ export default function Dashboard({
                 onClick={() => setEntryModal("task")}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground shadow-xs transition-all hover:bg-primary/90"
               >
-                <Plus size={14} /> สร้างกำหนดการ
+                <Plus size={14} /> เพิ่มงาน
               </button>
               <button
                 onClick={() => onNavigate?.("operations")}
@@ -837,7 +847,7 @@ export default function Dashboard({
             <div className="py-8 sm:py-10 text-center rounded-2xl border border-dashed border-border/80 bg-muted/20">
               <ListTodo size={32} className="text-muted-foreground/40 mx-auto mb-1.5" />
               <p className="text-sm font-bold text-foreground">ไม่มีงานค้าง</p>
-              <p className="text-xs text-muted-foreground mt-0.5">กดปุ่ม &quot;สร้างกำหนดการ&quot; เพื่อเพิ่มงานใหม่</p>
+              <p className="text-xs text-muted-foreground mt-0.5">กดปุ่ม &quot;เพิ่มงาน&quot; เพื่อเพิ่มงานใหม่</p>
             </div>
           )}
         </div>
@@ -849,7 +859,7 @@ export default function Dashboard({
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <ClipboardList size={18} />
               </span>
-              บันทึกกิจกรรมสวนล่าสุด
+              บันทึกสวนล่าสุด
             </h3>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
@@ -995,7 +1005,7 @@ export default function Dashboard({
       <div className="dashboard-panel rounded-3xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm">
         <div className="mb-4 sm:mb-5 flex items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-base sm:text-xl font-black text-foreground">บทความแนะนำสำหรับการดูแลสวน</h2>
+            <h2 className="orchard-section-title text-foreground">บทความแนะนำ</h2>
             <p className="text-xs sm:text-sm font-semibold text-muted-foreground">เทคนิคการทำดอก ดูแลระบบน้ำ จัดการโรค และตลาดทุเรียน</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -1068,7 +1078,7 @@ export default function Dashboard({
         <div className="dashboard-panel rounded-3xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base sm:text-xl font-black text-foreground">ปุ๋ยและยาแนะนำ</h2>
+              <h2 className="orchard-section-title text-foreground">สินค้าแนะนำ</h2>
               <p className="text-xs sm:text-sm font-semibold text-muted-foreground">ปุ๋ย สารปรับปรุงดิน และสารป้องกันกำจัดศัตรูพืช</p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -1159,7 +1169,7 @@ export default function Dashboard({
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.16em] text-primary">บันทึกข้อมูลสวน</p>
                 <h3 id="entry-title" className="mt-1 text-lg font-black text-foreground">
-                  {entryModal === "task" ? "วางแผนงานที่ต้องทำ" : "บันทึกงานที่ทำแล้ว"}
+                  {entryModal === "task" ? "วางแผนงานที่ต้องทำ" : "บันทึกสวน"}
                 </h3>
                 <p id="entry-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">{entryModal === "task" ? "เพิ่มงานพร้อมวันที่นัดหมาย เพื่อติดตามสิ่งที่ยังต้องทำในสวน" : "จดสิ่งที่ทำเสร็จแล้ว เพื่อเก็บประวัติการดูแลสวน"}</p>
               </div>
@@ -1232,19 +1242,18 @@ export default function Dashboard({
                   </select>
                 </label>
                 <label className="block space-y-1.5 text-sm font-bold text-foreground">
-                  <span>รายละเอียดงานที่ทำ *</span>
+                  <span>รายละเอียดงานที่ทำ {isWaterOrRain ? "(ไม่บังคับ)" : "*"}</span>
                 <textarea
                   name="description"
-                  required
-                  maxLength={500}
+                  required={!isWaterOrRain} maxLength={500}
                   autoFocus
                   value={activityForm.description}
                   onChange={event => setActivityForm(form => ({ ...form, description: event.target.value }))}
-                  placeholder="เช่น ใส่ปุ๋ยสูตร 15-15-15 ให้แปลง A..."
+                  placeholder={isWaterOrRain ? "เช่น รดน้ำ 30 นาที หรือฝนตก 12 มม." : "เช่น ใส่ปุ๋ยสูตร 15-15-15 ให้แปลง A..."}
                   rows={3}
                   className="w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 min-h-12 min-w-0 text-base font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/40"
                 />
-                  <span className="block text-xs font-normal text-muted-foreground">ระบุสิ่งที่ทำและปริมาณ เช่น ใส่ปุ๋ยต้นละ 1 กก. (ไม่เกิน 500 ตัวอักษร)</span>
+                  <span className="block text-xs font-normal text-muted-foreground">ระบุเวลาหรือปริมาณได้สูงสุด 500 ตัวอักษร</span>
                 </label>
               </div>
             )}
@@ -1252,7 +1261,7 @@ export default function Dashboard({
             <div className="sticky bottom-0 mt-6 flex gap-2 border-t border-border bg-card pt-4">
               <button type="button" onClick={() => setEntryModal(null)} className="min-h-12 flex-1 rounded-xl border border-border py-2.5 text-sm font-black text-muted-foreground transition-colors hover:bg-muted">ยกเลิก</button>
               <button type="submit" className="min-h-12 flex-1 rounded-xl bg-primary py-2.5 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 active:scale-[0.98]">
-                <Check size={16} className="mr-1.5 inline-block" /> {entryModal === "task" ? "เพิ่มงานที่ต้องทำ" : "บันทึกงานที่ทำแล้ว"}
+                <Check size={16} className="mr-1.5 inline-block" /> {entryModal === "task" ? "เพิ่มงานที่ต้องทำ" : "บันทึกสวน"}
               </button>
             </div>
             </form>

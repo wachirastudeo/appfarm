@@ -1,7 +1,8 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 
 import { useState, useRef, useEffect } from "react"
-import { X, ClipboardCheck, MapPinned, CalendarDays, Coins, CloudRain, Sparkles, ArrowRight, Check, Plus, AlertCircle, Sun, Wind } from "lucide-react"
+import { X, CloudRain, Sparkles, ArrowRight, Check, Plus, AlertCircle, Sun, Wind } from "lucide-react"
 import { useEscapeToClose } from "@/hooks/useEscapeToClose"
 
 interface Props {
@@ -173,8 +174,8 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                 <Sparkles size={16} className="text-white dark:text-[#0B1B12] animate-pulse" />
               </div>
               <div className="hidden md:block">
-                <p className="text-xs font-black tracking-wider text-[#146B3E] dark:text-[#72C08A] uppercase">Playground</p>
-                <h2 className="text-sm font-black text-foreground -mt-0.5 leading-none">ทดลองใช้งาน</h2>
+                <p className="text-xs font-black tracking-wider text-[#146B3E] dark:text-[#72C08A] uppercase">สวนตัวอย่าง</p>
+                <h2 className="text-base font-bold text-foreground leading-snug">ทดลองใช้งาน</h2>
               </div>
             </div>
 
@@ -188,8 +189,8 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                     : "text-muted-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50"
                 }`}
               >
-                <ClipboardCheck size={16} />
-                <span className="hidden sm:inline md:inline">วางแผนงาน</span>
+                <OrchardIcon name="operations" size={22} />
+                <span className="sr-only sm:not-sr-only">แผนงาน</span>
               </button>
               <button
                 onClick={() => setActiveTab("plots")}
@@ -199,8 +200,8 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                     : "text-muted-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50"
                 }`}
               >
-                <MapPinned size={16} />
-                <span className="hidden sm:inline md:inline">จัดการแปลง</span>
+                <OrchardIcon name="plots" size={22} />
+                <span className="sr-only sm:not-sr-only">จัดการแปลง</span>
               </button>
               <button
                 onClick={() => setActiveTab("activities")}
@@ -210,8 +211,8 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                     : "text-muted-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50"
                 }`}
               >
-                <CalendarDays size={16} />
-                <span className="hidden sm:inline md:inline">จดกิจกรรม</span>
+                <OrchardIcon name="activities" size={22} />
+                <span className="sr-only sm:not-sr-only">บันทึกสวน</span>
               </button>
               <button
                 onClick={() => setActiveTab("finance")}
@@ -221,8 +222,8 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                     : "text-muted-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50"
                 }`}
               >
-                <Coins size={16} />
-                <span className="hidden sm:inline md:inline">ภาพรวมการเงิน</span>
+                <OrchardIcon name="finance" size={22} />
+                <span className="sr-only sm:not-sr-only">การเงิน</span>
               </button>
 
             </nav>
@@ -519,7 +520,7 @@ export default function SandboxModal({ isOpen, onClose, onLogin, initialTab = "t
                             <div className="absolute left-[-28px] top-8 flex flex-col items-center">
                               <div className="w-3 h-8 bg-amber-700" />
                               <div className="w-11 h-14 bg-gradient-to-b from-[#E7B822] to-[#B0860A] rounded-2xl flex items-center justify-center shadow-lg border border-yellow-300">
-                                <span className="text-[9px] font-black text-white uppercase tracking-tighter">Gold</span>
+                                <span className="text-[9px] font-black text-white uppercase tracking-tighter">ทอง</span>
                               </div>
                             </div>
                           </div>

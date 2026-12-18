@@ -1,4 +1,6 @@
 "use client"
+import DurianLogo from "@/components/DurianLogo"
+import { SITE_NAME } from "@/lib/seo"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -66,17 +68,17 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl shadow-emerald-900/5 px-6 py-8 sm:px-8">
         <div className="mb-7 text-center">
           <div className="mb-1 flex items-center justify-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 shadow-lg shadow-emerald-600/25">
-              <ShieldCheck size={18} className="text-white" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-md shadow-emerald-600/20">
+              <DurianLogo size={40} alt="" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-gray-900">Durian Flow</span>
+            <span className="text-lg font-bold tracking-tight text-emerald-950">{SITE_NAME}</span>
           </div>
-          <h1 className="mt-5 text-2xl font-black text-gray-950">ตั้งรหัสผ่านใหม่</h1>
-          <p className="text-sm text-gray-400 mt-0.5">กรอกรหัสผ่านใหม่สำหรับบัญชีของคุณ</p>
+          <h1 className="mt-5 orchard-title text-gray-950">ตั้งรหัสผ่านใหม่</h1>
+          <p className="text-sm text-gray-600 mt-0.5">กรอกรหัสผ่านใหม่สำหรับบัญชีของคุณ</p>
         </div>
 
         {status === "checking" && (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-400">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-600">
             <div className="w-4 h-4 border-2 border-gray-200 border-t-emerald-500 rounded-full animate-spin" />
             กำลังตรวจสอบลิงก์...
           </div>
@@ -105,7 +107,7 @@ export default function ResetPasswordPage() {
         {status === "ready" && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="new-password" className="text-xs font-semibold text-gray-500">รหัสผ่านใหม่</label>
+              <label htmlFor="new-password" className="text-sm font-semibold text-gray-700">รหัสผ่านใหม่</label>
               <div className="relative">
                 <input
                   id="new-password"
@@ -129,7 +131,7 @@ export default function ResetPasswordPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="confirm-password" className="text-xs font-semibold text-gray-500">ยืนยันรหัสผ่านใหม่</label>
+              <label htmlFor="confirm-password" className="text-sm font-semibold text-gray-700">ยืนยันรหัสผ่านใหม่</label>
               <input
                 id="confirm-password"
                 name="confirm-password"

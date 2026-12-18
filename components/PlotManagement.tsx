@@ -1,16 +1,18 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import OrchardIcon from "./OrchardIcon"
+import { useEffect, useId, useRef, useState } from "react"
 import {
   Plot, Tree, FlowerStage, DurianVariety,
   FLOWER_STAGE_LABELS, FLOWER_STAGES, VARIETIES,
   useAppData
 } from "@/lib/store"
+import { FieldError } from "@/components/ui/field"
 import { validateDate, validateNumber, validateText } from "@/lib/form-validation"
 import { useEscapeToClose } from "@/hooks/useEscapeToClose"
 import {
   Plus, Pencil, Trash2, QrCode, RefreshCw, X, Check,
   ChevronRight, ChevronLeft, ArrowLeft,
-  History, CalendarDays, Printer, Sparkles,
+  History, CalendarDays, Printer,
   Search, Download
 } from "lucide-react"
 import { exportPlotsToCSV } from "@/lib/report-utils"
@@ -124,7 +126,7 @@ function SelectionUpdateModal({ plot, selectedIds, onClose, onUpdate }: {
   return (
     <Portal>
       <div ref={containerRef} data-escapable-layer="true" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 transition-all animate-in fade-in duration-200" onClick={onClose}>
-        <div className="bg-white dark:bg-[#14291E] border border-white/60 dark:border-[#31533D]/60 rounded-3xl p-6 w-full max-w-[95%] sm:max-w-md shadow-2xl animate-in zoom-in-95 duration-300 max-h-[90dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="bg-white dark:bg-[#14291E] border border-white/60 dark:border-[#31533D]/60 rounded-3xl p-4 sm:p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-300 max-h-[90dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]/40 flex items-center justify-center">
@@ -396,6 +398,8 @@ function TreeForm({ tree, existingTrees = [], onSave, onSaveMany, onCancel }: {
   onCancel: () => void
 }) {
   const isAdding = !tree
+  const formId = useId()
+  const [error, setError] = useState<{ field: string; message: string } | null>(null)
   const [form, setForm] = useState({
     treeNumber: tree?.treeNumber ?? "",
     variety: (tree?.variety ?? "หมอนทอง") as DurianVariety,
@@ -406,7 +410,10 @@ function TreeForm({ tree, existingTrees = [], onSave, onSaveMany, onCancel }: {
     batches: tree?.batches ?? [],
   })
   const [addCount, setAddCount] = useState("1")
-  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k: string, v: unknown) => {
+    setForm(f => ({ ...f, [k]: v }))
+    if (error?.field === k) setError(null)
+  }
   const handleSave = () => {
     const treeNumber = validateText("หมายเลขต้น", form.treeNumber, { required: !isAdding, maxLength: 80 })
     const ageVal = form.age === "" ? 0 : Number(form.age)
@@ -414,11 +421,14 @@ function TreeForm({ tree, existingTrees = [], onSave, onSaveMany, onCancel }: {
     const countVal = addCount === "" ? 0 : Number(addCount)
     const count = validateNumber("จำนวนต้นที่เพิ่ม", countVal, { min: 1, max: 200, integer: true })
     const notes = validateText("บันทึก", form.notes, { maxLength: 500, allowMultiline: true })
-    if (!treeNumber.ok || !age.ok || !count.ok || !notes.ok) {
-      const invalid = !treeNumber.ok ? treeNumber : !age.ok ? age : !count.ok ? count : notes
-      alert(invalid.message)
-      return
+    for (const [field, result] of [["treeNumber", treeNumber], ["age", age], ["count", count], ["notes", notes]] as const) {
+      if (!result.ok) {
+        setError({ field, message: result.message })
+        document.getElementById(`${formId}-${field}`)?.focus()
+        return
+      }
     }
+    setError(null)
     const checkedForm = { ...form, treeNumber: treeNumber.value, age: age.value, notes: notes.value }
     if (!isAdding) {
       onSave(checkedForm)
@@ -440,79 +450,53 @@ function TreeForm({ tree, existingTrees = [], onSave, onSaveMany, onCancel }: {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div>
-          <label className="text-[10px] font-black text-muted-foreground mb-1 block">หมายเลขต้น</label>
-          <input value={form.treeNumber} onChange={e => set("treeNumber", e.target.value)}
-            className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400" placeholder={isAdding ? getNextTreeNumber(existingTrees) : "A-001"} />
-          {isAdding && <p className="mt-1 text-[9px] font-semibold text-muted-foreground">เว้นว่างเพื่อรันเลขต่ออัตโนมัติ</p>}
+    <form noValidate onSubmit={e => { e.preventDefault(); handleSave() }} className="orchard-form space-y-4">
+      <p className="text-sm text-muted-foreground">{isAdding ? "กรอกอายุและเลือกพันธุ์ หมายเลขต้นจะเรียงต่อให้อัตโนมัติเมื่อเว้นว่าง" : "แก้ไขข้อมูลต้นทุเรียน แล้วกดบันทึกการแก้ไข"}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <label htmlFor={`${formId}-treeNumber`} className="block font-bold">หมายเลขต้น{isAdding ? " (ไม่บังคับ)" : " *"}</label>
+          <input id={`${formId}-treeNumber`} required={!isAdding} maxLength={80} value={form.treeNumber} onChange={e => set("treeNumber", e.target.value)} aria-invalid={error?.field === "treeNumber"} aria-describedby={error?.field === "treeNumber" ? `${formId}-treeNumber-error` : `${formId}-number-hint`} className="rounded-xl border px-3.5 py-3 font-bold" placeholder={isAdding ? getNextTreeNumber(existingTrees) : "A-001"} />
+          <p id={`${formId}-number-hint`} className="text-sm text-muted-foreground">{isAdding ? "เว้นว่างเพื่อรันเลขต่ออัตโนมัติ" : "ใช้หมายเลขต้นที่ไม่ซ้ำในแปลง"}</p>
+          {error?.field === "treeNumber" && <FieldError id={`${formId}-treeNumber-error`}>{error.message}</FieldError>}
         </div>
-        <div>
-          <label className="text-[10px] font-black text-muted-foreground mb-1 block">อายุทุเรียน (ปี)</label>
-          <input
-            type="text"
-            value={form.age === "0" ? "" : form.age}
-            onChange={e => {
-              const val = e.target.value.replace(/\D/g, "")
-              set("age", val)
-            }}
-            className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400"
-            placeholder="เช่น 5"
-          />
+        <div className="space-y-1.5">
+          <label htmlFor={`${formId}-age`} className="block font-bold">อายุทุเรียน (ปี) *</label>
+          <input id={`${formId}-age`} required type="number" inputMode="numeric" min={1} max={200} step={1} value={form.age === "0" ? "" : form.age} onChange={e => set("age", e.target.value)} aria-invalid={error?.field === "age"} aria-describedby={error?.field === "age" ? `${formId}-age-error` : undefined} className="rounded-xl border px-3.5 py-3 font-bold" placeholder="เช่น 5" />
+          {error?.field === "age" && <FieldError id={`${formId}-age-error`}>{error.message}</FieldError>}
         </div>
       </div>
       {isAdding && (
-        <div>
-          <label className="text-[10px] font-black text-muted-foreground mb-1 block">จำนวนต้นที่เพิ่ม</label>
-          <input
-            type="text"
-            value={addCount === "0" ? "" : addCount}
-            onChange={e => {
-              const val = e.target.value.replace(/\D/g, "")
-              setAddCount(val)
-            }}
-            className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400"
-            placeholder="เช่น 1"
-          />
+        <div className="space-y-1.5 rounded-xl border border-border bg-muted/30 p-3">
+          <label htmlFor={`${formId}-count`} className="block font-bold">จำนวนต้นที่เพิ่ม *</label>
+          <input id={`${formId}-count`} required type="number" inputMode="numeric" min={1} max={200} step={1} value={addCount === "0" ? "" : addCount} onChange={e => { setAddCount(e.target.value); if (error?.field === "count") setError(null) }} aria-invalid={error?.field === "count"} aria-describedby={error?.field === "count" ? `${formId}-count-error` : `${formId}-count-hint`} className="rounded-xl border px-3.5 py-3 font-bold" placeholder="เช่น 10" />
+          <p id={`${formId}-count-hint`} className="text-sm text-muted-foreground">เพิ่มได้ครั้งละ 1–200 ต้น โดยใช้พันธุ์ อายุ และระยะเดียวกัน</p>
+          {error?.field === "count" && <FieldError id={`${formId}-count-error`}>{error.message}</FieldError>}
         </div>
       )}
-      <div>
-        <label className="text-[10px] font-black text-muted-foreground mb-1 block font-bold">พันธุ์</label>
-        <select value={form.variety} onChange={e => set("variety", e.target.value)}
-          className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400">
-          {VARIETIES.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
+      <div className="space-y-1.5">
+        <label htmlFor={`${formId}-variety`} className="block font-bold">พันธุ์</label>
+        <select id={`${formId}-variety`} value={form.variety} onChange={e => set("variety", e.target.value)} className="rounded-xl border px-3.5 py-3 font-bold">{VARIETIES.map(v => <option key={v} value={v}>{v}</option>)}</select>
       </div>
-      <div>
-        <label className="text-[10px] font-black text-muted-foreground mb-1 block font-bold">ระยะปัจจุบัน</label>
-        <select value={form.stage} onChange={e => set("stage", e.target.value)}
-          className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400">
-          {FLOWER_STAGES.map(s => <option key={s} value={s}>{FLOWER_STAGE_LABELS[s]}</option>)}
-        </select>
+      <div className="space-y-1.5">
+        <label htmlFor={`${formId}-stage`} className="block font-bold">ระยะปัจจุบัน</label>
+        <select id={`${formId}-stage`} value={form.stage} onChange={e => set("stage", e.target.value)} className="rounded-xl border px-3.5 py-3 font-bold">{FLOWER_STAGES.map(stage => <option key={stage} value={stage}>{FLOWER_STAGE_LABELS[stage]}</option>)}</select>
       </div>
-      <div>
-        <label className="text-[10px] font-black text-muted-foreground mb-1 block font-bold">สุขภาพต้น</label>
+      <fieldset className="space-y-2">
+        <legend className="font-bold">สุขภาพต้น</legend>
         <div className="flex gap-2">
-          {(["good", "fair", "poor"] as Tree["health"][]).map(h => (
-            <button key={h} type="button" onClick={() => set("health", h)}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-colors ${form.health === h ? "bg-primary text-primary-foreground border-primary dark:bg-[#72C08A] dark:text-[#0B1B12] dark:border-[#72C08A] shadow-md shadow-primary/10 dark:shadow-[#72C08A]/10" : "border-[#B9DCC8] dark:border-[#31533D] text-[#527060] dark:text-[#B8D1C0] hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]"}`}>
-              {HEALTH_LABELS[h]}
-            </button>
-          ))}
+          {(["good", "fair", "poor"] as Tree["health"][]).map(h => <button key={h} type="button" aria-pressed={form.health === h} onClick={() => set("health", h)} className={`flex-1 rounded-xl border px-2 font-bold ${form.health === h ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-foreground"}`}>{HEALTH_LABELS[h]}</button>)}
         </div>
+      </fieldset>
+      <div className="space-y-1.5">
+        <label htmlFor={`${formId}-notes`} className="block font-bold">บันทึก (ไม่บังคับ)</label>
+        <textarea id={`${formId}-notes`} maxLength={500} value={form.notes} onChange={e => set("notes", e.target.value)} rows={3} aria-invalid={error?.field === "notes"} aria-describedby={error?.field === "notes" ? `${formId}-notes-error` : undefined} className="resize-y rounded-xl border px-3.5 py-3" placeholder="เช่น ตำแหน่งต้น หรือสิ่งที่ต้องติดตาม" />
+        {error?.field === "notes" && <FieldError id={`${formId}-notes-error`}>{error.message}</FieldError>}
       </div>
-      <div>
-        <label className="text-[10px] font-black text-muted-foreground mb-1 block font-bold">บันทึก</label>
-        <textarea value={form.notes} onChange={e => set("notes", e.target.value)} rows={2}
-          className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2 text-xs font-bold text-foreground resize-none focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400" placeholder="บันทึกเพิ่มเติม..." />
+      <div className="orchard-form-actions">
+        <button onClick={onCancel} type="button" className="rounded-xl border border-border px-3 font-bold text-foreground">ยกเลิก</button>
+        <button type="submit" className="rounded-xl bg-primary px-3 font-black text-primary-foreground active:scale-[0.98]">{isAdding ? "เพิ่มต้นทุเรียน" : "บันทึกการแก้ไข"}</button>
       </div>
-      <div className="flex gap-2 pt-1">
-        <button onClick={onCancel} type="button" className="flex-1 border border-[#B9DCC8] dark:border-[#31533D] rounded-xl py-2.5 text-xs text-[#527060] dark:text-[#B8D1C0] font-black hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50 transition-all active:scale-[0.98]">ยกเลิก</button>
-        <button onClick={handleSave} type="button"
-          className="flex-1 bg-primary text-primary-foreground dark:bg-[#72C08A] dark:text-[#0B1B12] rounded-xl py-2.5 text-xs font-black hover:bg-[#0F5A34] dark:hover:bg-[#5bb375] transition-all active:scale-[0.98] shadow-md shadow-primary/10 dark:shadow-[#72C08A]/10">บันทึก</button>
-      </div>
-    </div>
+    </form>
   )
 }
 
@@ -1779,12 +1763,12 @@ function AllPlotsOverview({ data, setSelectedPlotId, onAddPlotClick, onPrint }: 
 
           <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-black text-white leading-tight flex items-center gap-2">
-                <Sparkles className="text-yellow-300 animate-pulse" size={20} />
-                ระบบจัดการแปลงทุเรียนอัจฉริยะ
+              <h2 className="orchard-title text-white">
+                <OrchardIcon name="plots" size={40} />
+                แปลงและต้นทุเรียน
               </h2>
-              <p className="text-xs text-white/70 font-semibold mt-1">
-                ติดตามสุขภาพต้นทุเรียน การเติบโต และพยากรณ์การเก็บเกี่ยวของสวนคุณทั้งหมด
+              <p className="orchard-description text-white/90">
+                ติดตามสุขภาพต้น การเติบโต และช่วงเก็บเกี่ยวของแต่ละแปลง
               </p>
             </div>
             {totalPlots > 0 && (

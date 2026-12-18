@@ -9,13 +9,13 @@
   "theme_color": "#146B3E",
   "icons": [
     {
-      "src": "/durian-logo.svg",
+      "src": "/durian-logo.svg?v=leaf",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     },
     {
-      "src": "/durian-logo.png",
+      "src": "/durian-logo.png?v=leaf",
       "sizes": "1024x1024",
       "type": "image/png"
     }

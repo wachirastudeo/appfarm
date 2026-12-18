@@ -46,8 +46,8 @@ export default function ClearLocalPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6">
       <div className="rounded-2xl border border-[#B9DCC8] bg-white p-6 text-center shadow">
-        <h1 className="mb-2 text-lg font-black">ล้างข้อมูล local เรียบร้อย</h1>
-        <p className="text-sm text-muted-foreground">จะกลับไปที่หน้าแรกในไม่กี่วินาที...</p>
+        <h1 className="mb-2 orchard-section-title">ล้างข้อมูลในเครื่องแล้ว</h1>
+        <p className="text-sm text-muted-foreground">กำลังกลับไปหน้าหลัก…</p>
         <p className="mt-3 text-xs text-[#527060]">ถ้าระบบยังเหมือนเดิม ให้รีเฟรชด้วยตนเอง</p>
       </div>
     </div>

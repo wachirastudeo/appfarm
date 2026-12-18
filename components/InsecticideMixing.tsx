@@ -1,4 +1,5 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 
 import { useState } from "react"
 import PestTreatmentPlanner from "./PestTreatmentPlanner"
@@ -22,23 +23,16 @@ export default function InsecticideMixing({ products = [] }: { products?: Produc
       <div className="pointer-events-none absolute -bottom-20 left-1/3 size-52 rounded-full bg-amber-300/15 blur-3xl" />
       <div className="relative max-w-3xl">
         <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-black tracking-wide text-lime-100 backdrop-blur-sm">
-          <ShieldCheck size={14} aria-hidden="true" /> IRAC SMART PLANNER
+          <ShieldCheck size={14} aria-hidden="true" /> กลุ่มสาร IRAC / FRAC
         </span>
         <div className="mt-4 flex items-start gap-3 sm:gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-300 text-emerald-950 shadow-lg shadow-black/15 sm:size-14">
-            <FlaskConical size={28} aria-hidden="true" />
-          </span>
+          <OrchardIcon name="mixing" size={42} />
           <div>
-            <h1 className="text-2xl font-black leading-tight text-white sm:text-3xl">สลับยาอย่างเป็นระบบ</h1>
-            <p className="mt-2 max-w-2xl text-base font-medium leading-relaxed text-emerald-50/95 sm:text-lg">
-              เริ่มจากยาที่ใช้ล่าสุด หรือเลือกโรคและแมลงหลักที่พบบ่อยในสวนทุเรียน
+            <h1 className="orchard-title text-white">วางแผนสลับยา</h1>
+            <p className="orchard-description max-w-2xl text-emerald-50">
+              เลือกยาที่ใช้ล่าสุด หรือระบุโรคและแมลงที่พบในสวน
             </p>
           </div>
-        </div>
-        <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold text-white sm:text-sm">
-          <span className="rounded-full bg-white/12 px-3 py-1.5 ring-1 ring-white/15">สลับกลุ่ม IRAC / FRAC</span>
-          <span className="rounded-full bg-white/12 px-3 py-1.5 ring-1 ring-white/15">โรคและแมลงหลัก</span>
-          <span className="rounded-full bg-amber-300 px-3 py-1.5 text-emerald-950">เลือกง่าย ไม่ซับซ้อน</span>
         </div>
       </div>
     </header>

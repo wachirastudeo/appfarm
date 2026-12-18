@@ -90,11 +90,12 @@ export interface Plot {
   notes: string
 }
 
-export type ActivityType = "fertilize" | "spray" | "water" | "prune" | "harvest" | "inspect" | "other"
+export type ActivityType = "fertilize" | "spray" | "water" | "rain" | "prune" | "harvest" | "inspect" | "other"
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   fertilize: "ใส่ปุ๋ย",
   spray: "พ่นยา",
   water: "รดน้ำ",
+  rain: "ฝนตก",
   prune: "ตัดแต่ง",
   harvest: "เก็บเกี่ยว",
   inspect: "ตรวจสอบ",

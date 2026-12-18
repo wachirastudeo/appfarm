@@ -1,11 +1,12 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 import { useState, useMemo, useEffect, useRef } from "react"
-import { useEscapeToClose } from "@/hooks/useEscapeToClose"
-import { downloadTaskCalendarFile, downloadTasksCalendarFile, getGoogleCalendarUrl } from "@/lib/calendar"
+import { downloadTaskCalendarFile, downloadTasksCalendarFile, getGoogleCalendarUrl, getTaskScheduleDates } from "@/lib/calendar"
 import { Task, TaskStatus, useAppData } from "@/lib/store"
 import { validateDate, validateNumber, validateText } from "@/lib/form-validation"
-import { Plus, Check, X, Trash2, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, Pencil, ChevronDown, ChevronUp, CalendarPlus, Download, Sparkles, AlertTriangle } from "lucide-react"
-import Portal from "./Portal"
+import { Plus, Check, X, Trash2, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, Pencil, ChevronDown, ChevronUp, CalendarPlus, Download, AlertTriangle } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { FieldError } from "@/components/ui/field"
 import { exportOperationsToCSV } from "@/lib/report-utils"
 import { PrintReportData } from "./PrintReportView"
 
@@ -66,7 +67,6 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [repeatEnabled, setRepeatEnabled] = useState(false)
   const [repeatEveryDays, setRepeatEveryDays] = useState(2)
-  const [repeatLimitEnabled, setRepeatLimitEnabled] = useState(false)
   const [repeatLimitMonths, setRepeatLimitMonths] = useState(3)
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all")
   const [isExpanded, setIsExpanded] = useState(false)
@@ -79,14 +79,17 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
   const hasPlots = data.plots.length > 0
 
   const activeRef = useRef<HTMLButtonElement | null>(null)
+  const addTaskButtonRef = useRef<HTMLButtonElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const isDragging = useRef(false)
   const startX = useRef(0)
   const scrollLeft = useRef(0)
   const [dragged, setDragged] = useState(false)
-  const formModalRef = useRef<HTMLDivElement | null>(null)
-
-  useEscapeToClose({ enabled: showForm, onEscape: () => setShowForm(false), containerRef: formModalRef })
+  const [error, setError] = useState<{ field: string; message: string } | null>(null)
+  const [savedCount, setSavedCount] = useState(0)
+  useEffect(() => {
+    if (showForm) { setError(null); setSavedCount(0) }
+  }, [showForm])
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!scrollRef.current) return
@@ -160,40 +163,32 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
     status: "pending" as TaskStatus,
   })
 
-  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k: string, v: unknown) => {
+    setForm(f => ({ ...f, [k]: v }))
+    if (error?.field === k) setError(null)
+  }
+  const scheduleDates = useMemo(() => getTaskScheduleDates(form.date, repeatEnabled ? { everyDays: repeatEveryDays, months: repeatLimitMonths } : undefined), [form.date, repeatEnabled, repeatEveryDays, repeatLimitMonths])
 
   const handleAdd = () => {
-    const title = validateText("ชื่อแผนงาน", form.title, { required: true, maxLength: 160 })
+    const title = validateText("ชื่องาน", form.title, { required: true, maxLength: 160 })
     const description = validateText("รายละเอียด", form.description, { maxLength: 500, allowMultiline: true })
     const date = validateDate("วันที่", form.date)
     const interval = validateNumber("จำนวนวันทำซ้ำ", repeatEveryDays, { min: 1, max: 365, integer: true })
     const monthLimit = validateNumber("จำนวนเดือนที่ทำซ้ำ", repeatLimitMonths, { min: 1, max: 24, integer: true })
     if (!form.plotId) {
-      alert("กรุณาเลือกแปลงก่อนบันทึก")
+      setError({ field: "plotId", message: "กรุณาเลือกแปลงก่อนบันทึก" })
+      document.getElementById("task-plotId")?.focus()
       return
     }
-    const invalid = [title, description, date, ...(repeatEnabled ? [interval] : []), ...(repeatEnabled && repeatLimitEnabled ? [monthLimit] : [])].find(result => !result.ok)
-    if (invalid && !invalid.ok) {
-      alert(invalid.message)
-      return
-    }
-    const intervalDays = interval.value
-    const monthsLimit = monthLimit.value
-    const startDate = new Date(`${date.value}T00:00:00`)
-    const maxDate = repeatEnabled && repeatLimitEnabled
-      ? new Date(startDate.getFullYear(), startDate.getMonth() + monthsLimit, startDate.getDate())
-      : null
-
-    const datesToCreate: Date[] = []
-    if (!repeatEnabled) {
-      datesToCreate.push(startDate)
-    } else {
-      let cursor = new Date(startDate)
-      while (!maxDate || cursor <= maxDate) {
-        datesToCreate.push(new Date(cursor))
-        cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + intervalDays)
+    for (const [field, result] of [["title", title], ["date", date], ["description", description], ...(repeatEnabled ? [["interval", interval], ["months", monthLimit]] as const : [])] as const) {
+      if (!result.ok) {
+        setError({ field, message: result.message })
+        document.getElementById(`task-${field}`)?.focus()
+        return
       }
     }
+    setError(null)
+    const datesToCreate = getTaskScheduleDates(date.value, repeatEnabled ? { everyDays: interval.value, months: monthLimit.value } : undefined)
 
     datesToCreate.forEach((d) => {
       addTask({ ...form, title: title.value, description: description.value, date: d.toISOString() })
@@ -203,16 +198,16 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
     setForm({ date: form.date, plotId: data.plots[0]?.id ?? "", title: "", description: "", priority: "medium", status: "pending" })
     setRepeatEnabled(false)
     setRepeatEveryDays(2)
-    setRepeatLimitEnabled(false)
     setRepeatLimitMonths(3)
     setShowForm(false)
+    setSavedCount(datesToCreate.length)
   }
 
   // Calendar data
   const tasksByDate = useMemo(() => {
     const map: Record<string, Task[]> = {}
     data.tasks.forEach(t => {
-      const d = t.date.split("T")[0]
+      const d = getLocalDateString(new Date(t.date))
       if (!map[d]) map[d] = []
       map[d].push(t)
     })
@@ -229,7 +224,7 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
     data.tasks
       .filter(t => {
         const matchesStatus = statusFilter === "all" || t.status === statusFilter
-        const matchesDate = t.date.split("T")[0] === selectedDate
+        const matchesDate = getLocalDateString(new Date(t.date)) === selectedDate
         return matchesStatus && matchesDate
       })
       .sort((a, b) => {
@@ -254,7 +249,7 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
   const completedTasks = allFilteredTasks.filter(t => t.status !== "pending")
 
   const tasksOnSelectedDate = useMemo(() => 
-    data.tasks.filter(t => t.date.split("T")[0] === selectedDate),
+    data.tasks.filter(t => getLocalDateString(new Date(t.date)) === selectedDate),
     [data.tasks, selectedDate]
   )
   
@@ -270,14 +265,13 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
 
   return (
     <div className="min-w-0 space-y-6 animate-slide-up">
+      <p role="status" className={savedCount > 0 ? "text-sm font-bold text-primary" : "sr-only"}>{savedCount > 0 ? `บันทึกแผนงานเรียบร้อย ${savedCount} รายการ` : ""}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 dark:bg-[#72C08A]/10 text-primary dark:text-[#72C08A]">
-            <Sparkles size={18} className="animate-pulse" />
-          </div>
+          <OrchardIcon name="operations" size={40} />
           <div>
-            <h2 className="text-lg font-black text-foreground -mb-0.5">วางแผนงานสวน</h2>
-            <p className="text-[10px] font-bold text-muted-foreground">จัดการแผนและขั้นตอนการปฏิบัติงานเกษตร</p>
+            <h2 className="orchard-title text-foreground">แผนงานสวน</h2>
+            <p className="orchard-description text-muted-foreground">กำหนดวันทำงานและติดตามงานแต่ละแปลง</p>
           </div>
         </div>
         {hasPlots && (
@@ -321,17 +315,17 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
             </div>
 
             <button
+              ref={addTaskButtonRef}
               onClick={() => {
                 setForm(f => ({ ...f, date: selectedDate, plotId: data.plots[0]?.id ?? "", title: "", description: "", priority: "medium" }))
                 setRepeatEnabled(false)
                 setRepeatEveryDays(2)
-                setRepeatLimitEnabled(false)
                 setRepeatLimitMonths(3)
                 setShowForm(true)
               }}
-              className="flex items-center gap-1.5 bg-primary text-primary-foreground dark:bg-[#72C08A] dark:text-[#0B1B12] px-4 py-2.5 rounded-xl text-xs font-black hover:bg-[#0F5A34] dark:hover:bg-[#5bb375] transition-all active:scale-[0.98] shadow-md shadow-primary/10 dark:shadow-[#72C08A]/10"
+              className="flex min-h-12 items-center gap-1.5 bg-primary text-primary-foreground dark:bg-[#72C08A] dark:text-[#0B1B12] px-4 py-2.5 rounded-xl text-sm font-black hover:bg-[#0F5A34] dark:hover:bg-[#5bb375] transition-all active:scale-[0.98] shadow-md shadow-primary/10 dark:shadow-[#72C08A]/10"
             >
-              <Plus size={14} /> เพิ่มแผนงาน
+              <Plus size={14} /> เพิ่มงาน
             </button>
           </div>
         )}
@@ -345,7 +339,7 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
           <div className="space-y-2">
             <h3 className="text-base font-black text-rose-900 dark:text-rose-300">ต้องการข้อมูลแปลงทุเรียน</h3>
             <p className="text-sm font-semibold text-rose-700/80 dark:text-rose-400/80 leading-relaxed">
-              ไม่พบข้อมูลแปลงทุเรียนในระบบของคุณ เพื่อเริ่มต้นใช้งานฟังก์ชันวางแผนงานเกษตร กรุณาเพิ่มข้อมูลแปลงทุเรียนก่อน
+              เพิ่มแปลงสวนก่อนเริ่มวางแผนงาน
             </p>
             <p className="text-xs text-muted-foreground font-bold">
               คุณสามารถเพิ่มแปลงใหม่ได้ที่เมนู <span className="font-extrabold text-primary dark:text-[#72C08A]">&quot;จัดการแปลง&quot;</span>
@@ -590,7 +584,7 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
               <div className="bg-white dark:bg-[#14291E] border-2 border-dashed border-[#B9DCC8] dark:border-[#31533D] rounded-2xl p-8 text-center shadow-sm">
                 <CalendarDays size={28} className="text-[#527060] dark:text-[#B8D1C0]/60 mx-auto mb-2 opacity-60" />
                 <p className="text-xs font-bold text-[#527060] dark:text-[#B8D1C0]">ไม่มีงานสำหรับวันที่เลือก</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">กดปุ่มเพิ่มแผนงานด้านบน เพื่อบันทึกงานใหม่</p>
+                <p className="text-sm text-muted-foreground mt-0.5">เลือก “เพิ่มงาน” เพื่อเริ่มวางแผน</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -632,143 +626,82 @@ export default function TaskPlanner({ data, addTask, updateTask, deleteTask, onN
         </>
       )}
 
-      {showForm && (
-        <Portal>
-          <div ref={formModalRef} data-escapable-layer="true" className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-          <div className="w-full max-w-lg bg-white dark:bg-[#14291E] rounded-2xl p-5 border border-[#B9DCC8] dark:border-[#31533D]/60 shadow-2xl space-y-4 animate-fade-in-up" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-foreground">เพิ่มแผนงานใหม่</h3>
-              <button onClick={() => setShowForm(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent showCloseButton={false} onInteractOutside={e => e.preventDefault()} onCloseAutoFocus={e => { e.preventDefault(); addTaskButtonRef.current?.focus() }} className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-card p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <div className="flex items-center justify-between gap-3">
+              <DialogTitle>เพิ่มงาน</DialogTitle>
+              <button type="button" aria-label="ปิดแบบฟอร์ม" onClick={() => setShowForm(false)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"><X size={20} /></button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[10px] font-black text-muted-foreground mb-1 block">วันที่</label>
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={e => set("date", e.target.value)}
-                  className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400"
-                />
+            <DialogDescription>กรอกชื่องาน เลือกวันที่และแปลง ส่วนรายละเอียดเพิ่มเติมไม่บังคับ</DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={e => { e.preventDefault(); handleAdd() }} className="orchard-form space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="task-title" className="block font-bold">ชื่องาน *</label>
+              <input id="task-title" required maxLength={160} value={form.title} onChange={e => set("title", e.target.value)} aria-invalid={error?.field === "title"} aria-describedby={error?.field === "title" ? "task-title-error" : undefined} placeholder="เช่น รดน้ำดึงตาดอก" className="rounded-xl border px-3.5 py-3 font-bold" />
+              {error?.field === "title" && <FieldError id="task-title-error">{error.message}</FieldError>}
+              <p className="text-sm text-muted-foreground">แตะชื่องานที่ใช้บ่อยเพื่อกรอกเร็วขึ้น</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {["รดน้ำ", "ใส่ปุ๋ย", "ตรวจสวน", "ตัดแต่งกิ่ง"].map(title => <button key={title} type="button" onClick={() => set("title", title)} className="rounded-xl border border-border bg-muted/50 px-2 text-sm font-bold text-foreground">{title}</button>)}
               </div>
-              <div>
-                <label className="text-[10px] font-black text-muted-foreground mb-1 block">แปลง</label>
-                <select
-                  value={form.plotId}
-                  onChange={e => set("plotId", e.target.value)}
-                  className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400"
-                >
-                  {data.plots.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="task-date" className="block font-bold">วันที่ *</label>
+                <input id="task-date" required type="date" value={form.date} onChange={e => set("date", e.target.value)} onInput={e => set("date", e.currentTarget.value)} aria-invalid={error?.field === "date"} aria-describedby={error?.field === "date" ? "task-date-error" : undefined} className="rounded-xl border px-3.5 py-3 font-bold" />
+                {error?.field === "date" && <FieldError id="task-date-error">{error.message}</FieldError>}
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="task-plotId" className="block font-bold">แปลง *</label>
+                <select id="task-plotId" required value={form.plotId} onChange={e => set("plotId", e.target.value)} aria-invalid={error?.field === "plotId"} aria-describedby={error?.field === "plotId" ? "task-plotId-error" : undefined} className="rounded-xl border px-3.5 py-3 font-bold">
+                  <option value="">เลือกแปลง</option>
+                  {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
+                {error?.field === "plotId" && <FieldError id="task-plotId-error">{error.message}</FieldError>}
               </div>
             </div>
-            <div>
-              <label className="text-[10px] font-black text-muted-foreground mb-1 block">ชื่อแผนงาน</label>
-              <input
-                value={form.title}
-                onChange={e => set("title", e.target.value)}
-                placeholder="เช่น รดน้ำดึงตาดอก..."
-                className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-muted-foreground mb-1 block">รายละเอียด</label>
-              <textarea
-                value={form.description}
-                onChange={e => set("description", e.target.value)}
-                placeholder="รายละเอียดเพิ่มเติม..."
-                rows={2}
-                className="w-full bg-background dark:bg-[#0B140F] border border-[#B9DCC8] dark:border-[#31533D] rounded-xl px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30 dark:focus:ring-emerald-400 resize-none"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-muted-foreground mb-1.5 block">ความสำคัญ</label>
+            <fieldset className="space-y-2">
+              <legend className="font-bold">ความสำคัญ</legend>
               <div className="flex gap-2">
-                {(["high", "medium", "low"] as Task["priority"][]).map(p => (
-                  <button
-                    type="button"
-                    key={p}
-                    onClick={() => set("priority", p)}
-                    className={`flex-1 py-2 rounded-xl text-xs font-black border transition-all ${form.priority === p ? PRIORITY_OPTION_STYLES[p].active : PRIORITY_OPTION_STYLES[p].inactive}`}
-                  >
-                    {PRIORITY_LABELS[p]}
-                  </button>
-                ))}
+                {(["high", "medium", "low"] as Task["priority"][]).map(p => <button key={p} type="button" aria-pressed={form.priority === p} onClick={() => set("priority", p)} className={`flex-1 rounded-xl border px-2 font-bold ${form.priority === p ? PRIORITY_OPTION_STYLES[p].active : PRIORITY_OPTION_STYLES[p].inactive}`}>{PRIORITY_LABELS[p]}</button>)}
               </div>
+            </fieldset>
+            <div className="space-y-1.5">
+              <label htmlFor="task-description" className="block font-bold">รายละเอียด (ไม่บังคับ)</label>
+              <textarea id="task-description" maxLength={500} value={form.description} onChange={e => set("description", e.target.value)} rows={3} aria-invalid={error?.field === "description"} aria-describedby={error?.field === "description" ? "task-description-error" : undefined} placeholder="เช่น ปริมาณน้ำ หรืออุปกรณ์ที่ต้องเตรียม" className="resize-y rounded-xl border px-3.5 py-3" />
+              {error?.field === "description" && <FieldError id="task-description-error">{error.message}</FieldError>}
             </div>
-            <div className="rounded-xl border border-[#B9DCC8] dark:border-[#31533D] bg-[#F7FAF8] dark:bg-[#0B140F] p-3 space-y-2">
-              <label className="flex items-center gap-2 text-xs font-black text-[#146B3E] dark:text-[#72C08A]">
-                <input
-                  type="checkbox"
-                  checked={repeatEnabled}
-                  onChange={(e) => setRepeatEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-[#146B3E] dark:accent-[#72C08A] rounded"
-                />
-                งานทำซ้ำ (ทำซ้ำอัตโนมัติ)
+            <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
+                <input type="checkbox" checked={repeatEnabled} onChange={e => { setRepeatEnabled(e.target.checked); setError(null) }} className="h-5 w-5 accent-primary" />
+                สร้างงานทำซ้ำ
               </label>
               {repeatEnabled && (
-                <div className="space-y-3 pt-1 animate-slide-up">
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <span className="text-[#527060] dark:text-[#B8D1C0]">ทุก</span>
-                    <input
-                      type="text"
-                      value={repeatEveryDays === 0 ? "" : repeatEveryDays}
-                      onChange={(e) => {
-                        const val = e.target.value.replace(/\D/g, "")
-                        setRepeatEveryDays(val === "" ? 0 : Number(val))
-                      }}
-                      className="w-16 bg-white dark:bg-[#14291E] border border-[#B9DCC8] dark:border-[#31533D] rounded-lg px-2 py-1 text-xs font-bold text-center text-foreground focus:outline-none"
-                    />
-                    <span className="text-[#527060] dark:text-[#B8D1C0]">วัน</span>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs font-bold text-[#527060] dark:text-[#B8D1C0]">
-                    <input
-                      type="checkbox"
-                      checked={repeatLimitEnabled}
-                      onChange={(e) => setRepeatLimitEnabled(e.target.checked)}
-                      className="h-4 w-4 accent-[#146B3E] dark:accent-[#72C08A] rounded"
-                    />
-                    จำกัดระยะเวลา (เดือน)
-                  </label>
-                  {repeatLimitEnabled && (
-                    <div className="flex items-center gap-2 text-xs font-bold animate-slide-up">
-                      <span className="text-[#527060] dark:text-[#B8D1C0]">สูงสุด</span>
-                      <input
-                        type="text"
-                        value={repeatLimitMonths === 0 ? "" : repeatLimitMonths}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "")
-                          setRepeatLimitMonths(val === "" ? 0 : Number(val))
-                        }}
-                        className="w-16 bg-white dark:bg-[#14291E] border border-[#B9DCC8] dark:border-[#31533D] rounded-lg px-2 py-1 text-xs font-bold text-center text-foreground focus:outline-none"
-                      />
-                      <span className="text-[#527060] dark:text-[#B8D1C0]">เดือน</span>
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="task-interval" className="block font-bold">ทำซ้ำทุก (วัน) *</label>
+                      <input id="task-interval" required type="number" inputMode="numeric" min={1} max={365} step={1} value={repeatEveryDays || ""} onChange={e => { setRepeatEveryDays(Number(e.target.value)); setError(null) }} aria-invalid={error?.field === "interval"} aria-describedby={error?.field === "interval" ? "task-interval-error" : undefined} className="rounded-xl border px-3.5 py-3" />
+                      {error?.field === "interval" && <FieldError id="task-interval-error">{error.message}</FieldError>}
                     </div>
-                  )}
-                </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="task-months" className="block font-bold">ระยะเวลา (เดือน) *</label>
+                      <input id="task-months" required type="number" inputMode="numeric" min={1} max={24} step={1} value={repeatLimitMonths || ""} onChange={e => { setRepeatLimitMonths(Number(e.target.value)); setError(null) }} aria-invalid={error?.field === "months"} aria-describedby={error?.field === "months" ? "task-months-error" : "task-repeat-hint"} className="rounded-xl border px-3.5 py-3" />
+                      {error?.field === "months" && <FieldError id="task-months-error">{error.message}</FieldError>}
+                    </div>
+                  </div>
+                  <p id="task-repeat-hint" className="text-sm text-muted-foreground">เลือก 1–24 เดือน ระบบจะสร้างงานถึงวันที่สิ้นสุดที่กำหนด</p>
+                  {scheduleDates.length > 0 && <p role="status" className="text-sm font-bold text-primary">จะสร้าง {scheduleDates.length} รายการ ถึง {scheduleDates[scheduleDates.length - 1].toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</p>}
+                </>
               )}
             </div>
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowForm(false)}
-                className="flex-1 border border-[#B9DCC8] dark:border-[#31533D] rounded-xl py-2.5 text-xs text-[#527060] dark:text-[#B8D1C0] font-black hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]/50 transition-all active:scale-[0.98]"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="flex-1 bg-primary text-primary-foreground dark:bg-[#72C08A] dark:text-[#0B1B12] rounded-xl py-2.5 text-xs font-black hover:bg-[#0F5A34] dark:hover:bg-[#5bb375] transition-all active:scale-[0.98] shadow-md shadow-primary/10 dark:shadow-[#72C08A]/10"
-              >
-                บันทึก
-              </button>
+            <div className="orchard-form-actions">
+              <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-border px-3 font-bold text-foreground">ยกเลิก</button>
+              <button type="submit" className="rounded-xl bg-primary px-3 font-black text-primary-foreground active:scale-[0.98]">{repeatEnabled && scheduleDates.length > 0 ? `บันทึก ${scheduleDates.length} รายการ` : "บันทึกแผนงาน"}</button>
             </div>
-          </div>
-        </div>
-        </Portal>
-      )}
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -782,7 +715,7 @@ export function TaskCard({ task, plotName, plots = [], updateTask, deleteTask }:
 }) {
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState({
-    date: task.date.split("T")[0],
+    date: getLocalDateString(new Date(task.date)),
     plotId: task.plotId,
     title: task.title,
     description: task.description,

@@ -1,4 +1,5 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useCallback, useMemo, useRef, useState, useEffect } from "react"
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { getModeStorageKey, isCloudflareMode } from "@/lib/runtime-config"
 import { getCloudflareSession, signOutCloudflare } from "@/lib/cloudflare/client"
 import { SHOW_RECOMMENDED_PRODUCTS } from "@/lib/feature-flags"
-import { FlaskConical, TreePine, CalendarDays, Coins, BookOpen, Leaf, User, AlertTriangle, ShieldCheck, ArrowRight, ExternalLink, ChevronLeft, ChevronRight, Mail, Phone, ClipboardCheck, MapPinned, Sparkles, CloudRain, Droplets, Sprout, Sun, Wind, MessageSquare, MessageCircle, HeartHandshake, Check, Smartphone, Download, MoreHorizontal } from "lucide-react"
+import { CalendarDays, Coins, BookOpen, Leaf, User, AlertTriangle, ShieldCheck, ArrowRight, ExternalLink, ChevronLeft, ChevronRight, Mail, Phone, ClipboardCheck, MapPinned, Sparkles, CloudRain, Droplets, Sprout, Sun, Wind, MessageSquare, MessageCircle, Coffee, Check, Smartphone, Download, MoreHorizontal } from "lucide-react"
 import DurianIcon from "./DurianIcon"
 import DurianLogo from "./DurianLogo"
 import UserAvatarImage from "./UserAvatarImage"
@@ -66,13 +67,13 @@ function warmPwaChunks() {
   ])
 }
 
-const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: "dashboard", label: "หน้าหลัก", icon: DurianIcon },
-  { id: "plots", label: "แปลง", icon: TreePine },
-  { id: "operations", label: "งาน", icon: CalendarDays },
-  { id: "finance", label: "การเงิน", icon: Coins },
-  { id: "mixing", label: "สลับยา/ผสมสาร", icon: FlaskConical },
-  { id: "articles", label: "บทความ", icon: BookOpen },
+const TABS: { id: Exclude<Tab, "admin" | "linebot">; label: string }[] = [
+  { id: "dashboard", label: "หน้าหลัก" },
+  { id: "plots", label: "แปลงสวน" },
+  { id: "operations", label: "งานสวน" },
+  { id: "finance", label: "การเงิน" },
+  { id: "mixing", label: "วางแผนสลับยา" },
+  { id: "articles", label: "บทความ" },
 ]
 
 const MOBILE_TABS = TABS.slice(0, 4) // Show only 4 tabs on mobile
@@ -562,13 +563,13 @@ function GuestHome({
           50% { transform: scale(1.15); }
         }
         @keyframes cardSheen {
-          0% { left: -100%; }
-          100% { left: 200%; }
+          0% { transform: translateX(-200%) skewX(-25deg); }
+          100% { transform: translateX(600%) skewX(-25deg); }
         }
         .premium-feature-card {
           position: relative;
           overflow: hidden;
-          transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: translate 0.35s cubic-bezier(0.16, 1, 0.3, 1), scale 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease, box-shadow 0.35s ease;
           translate: 0 0;
           scale: 1;
         }
@@ -576,7 +577,7 @@ function GuestHome({
           content: '';
           position: absolute;
           top: 0;
-          left: -100%;
+          left: 0;
           width: 50%;
           height: 100%;
           background: linear-gradient(
@@ -585,7 +586,7 @@ function GuestHome({
             rgba(255, 255, 255, 0.25) 50%,
             rgba(255, 255, 255, 0) 100%
           );
-          transform: skewX(-25deg);
+          transform: translateX(-200%) skewX(-25deg);
           transition: none;
         }
         .premium-feature-card:hover::after {
@@ -1435,7 +1436,7 @@ export default function AppShell() {
   }
 
   const visibleTabs = useMemo(() => user?.role === "admin"
-    ? [...TABS, { id: "admin" as const, label: "Admin", icon: ShieldCheck }, { id: "linebot" as const, label: "LINE Bot", icon: MessageCircle }]
+    ? [...TABS, { id: "admin" as const, label: "ผู้ดูแลระบบ", icon: ShieldCheck }, { id: "linebot" as const, label: "LINE Bot", icon: MessageCircle }]
     : user
       ? TABS
       : TABS.filter(tab => tab.id === "dashboard" || tab.id === "articles" || tab.id === "mixing"), [user])
@@ -1566,10 +1567,10 @@ export default function AppShell() {
               onClick={() => setActiveTab("dashboard")}
               className="flex min-w-0 items-center gap-2.5 rounded-xl text-left active:scale-95"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/20">
-                <DurianLogo size={26} className="h-7 w-7" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-primary/20">
+                <DurianLogo size={40} className="h-full w-full" />
               </span>
-              <span className="hidden min-w-0 sm:block">
+              <span className="hidden min-w-0 lg:block">
                 <span className="block truncate text-base font-black leading-none text-[#146B3E] dark:text-[#72C08A] sm:text-xl">{siteName}</span>
                 <span className="mt-0.5 block truncate text-[10px] font-bold uppercase tracking-widest text-[#527060] dark:text-[#B8D1C0] sm:text-xs">{tagline}</span>
               </span>
@@ -1578,15 +1579,15 @@ export default function AppShell() {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => setActiveTab("mixing")}
-                className="hidden rounded-2xl px-4 py-2 text-sm font-black text-primary transition-colors hover:bg-primary/10 sm:inline-flex"
+                className="hidden rounded-2xl px-4 py-2 text-sm font-black text-primary transition-colors hover:bg-primary/10 sm:inline-flex items-center gap-2"
               >
-                สลับยา/ผสมสาร
+                <OrchardIcon name="mixing" size={22} /> วางแผนสลับยา
               </button>
               <button
                 onClick={() => openArticles()}
-                className="hidden rounded-2xl px-4 py-2 text-sm font-black text-[#146B3E] transition-colors hover:bg-[#E7F3EC] sm:inline-flex dark:text-[#72C08A] dark:hover:bg-white/10"
+                className="hidden rounded-2xl px-4 py-2 text-sm font-black text-[#146B3E] transition-colors hover:bg-[#E7F3EC] sm:inline-flex items-center gap-2 dark:text-[#72C08A] dark:hover:bg-white/10"
               >
-                บทความ
+                <OrchardIcon name="articles" size={22} /> บทความ
               </button>
               {SHOW_RECOMMENDED_PRODUCTS && (
                 <button
@@ -1599,20 +1600,21 @@ export default function AppShell() {
               {!isInstalled && (
                 <button
                   onClick={handleInstallApp}
+                  aria-label="ติดตั้งแอป"
                   className="relative overflow-hidden md:hidden inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 hover:bg-emerald-100/90 px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-black text-[#146B3E] transition-all hover:scale-105 active:scale-95 dark:border-emerald-800/35 dark:bg-emerald-950/25 dark:text-[#72C08A] dark:hover:bg-emerald-950/50 shadow-sm"
                 >
                   <Download size={16} />
                   <span className="hidden xs:inline">ติดตั้งแอป</span>
-                  <span className="inline xs:hidden">ติดตั้ง</span>
+                  <span className="max-[399px]:sr-only xs:hidden">ติดตั้ง</span>
                 </button>
               )}
               <button
                 onClick={() => setShowSupportModal(true)}
-                aria-label="สนับสนุนเว็บนี้"
+                aria-label="เลี้ยงกาแฟ"
                 className="inline-flex h-10 items-center justify-center rounded-2xl border border-[#CFE3D5] bg-white text-sm font-black text-[#146B3E] transition-colors hover:bg-[#E7F3EC] gap-1 px-2.5 sm:w-auto sm:gap-2 sm:px-3 sm:py-2 dark:border-[#31533D] dark:bg-[#1D3A29] dark:text-[#72C08A] dark:hover:bg-[#244332]"
               >
-                <HeartHandshake size={16} />
-                <span className="text-xs sm:text-sm">สนับสนุน</span>
+                <Coffee size={18} className="text-amber-700 dark:text-amber-300" />
+                <span className="max-[359px]:sr-only text-xs sm:text-sm">เลี้ยงกาแฟ</span>
               </button>
               <button
                 onClick={openAuth}
@@ -1705,8 +1707,8 @@ export default function AppShell() {
           onClick={() => setActiveTab("dashboard")}
           className="relative flex min-w-0 items-center gap-2 rounded-xl sm:gap-3 hover:opacity-90 transition-opacity active:scale-95"
         >
-          <div className="shrink-0 p-2 sm:p-2.5 bg-primary text-primary-foreground rounded-xl shadow-sm ring-1 ring-primary/20">
-            <DurianLogo size={22} className="h-5 w-5 sm:h-6 sm:w-6" />
+          <div className="shrink-0 size-10 sm:size-11 overflow-hidden rounded-xl shadow-sm ring-1 ring-primary/20">
+            <DurianLogo size={44} className="h-full w-full" />
           </div>
           <div className="hidden min-w-0 text-left sm:block">
             <h1 className="truncate font-black text-[#146B3E] dark:text-[#72C08A] text-base sm:text-xl tracking-tight leading-none">{siteName}</h1>
@@ -1716,11 +1718,11 @@ export default function AppShell() {
         <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             onClick={() => setShowSupportModal(true)}
-            aria-label="สนับสนุนเว็บนี้"
+            aria-label="เลี้ยงกาแฟ"
             className="inline-flex items-center justify-center rounded-xl bg-white text-[#146B3E] ring-1 ring-[#CFE3D5] transition-colors hover:bg-[#E7F3EC] gap-1 px-2.5 py-2 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2 dark:bg-[#1D3A29] dark:text-[#72C08A] dark:ring-[#31533D] dark:hover:bg-[#244332]"
           >
-            <HeartHandshake size={16} className="shrink-0" />
-            <span className="text-xs sm:text-sm font-black leading-none">สนับสนุน</span>
+            <Coffee size={18} className="shrink-0 text-amber-700 dark:text-amber-300" />
+            <span className="max-[399px]:sr-only text-xs sm:text-sm font-black leading-snug">เลี้ยงกาแฟ</span>
           </button>
           {user && (
             <div className="contents animate-in fade-in duration-300">
@@ -1770,7 +1772,7 @@ export default function AppShell() {
         <nav aria-label="เมนูหลัก" className="app-shell-sidebar hidden lg:flex flex-col w-60 bg-card/80 border-r border-border/80 py-5 px-3 gap-1.5 shrink-0 relative overflow-hidden backdrop-blur-xl">
           <p className="relative px-2 pt-2 text-xs font-black text-muted-foreground uppercase tracking-wider mb-1">เมนูหลัก</p>
           {visibleTabs.map(tab => {
-            const Icon = tab.icon
+            const icon = "icon" in tab ? <tab.icon size={21} /> : <OrchardIcon name={tab.id} size={28} />
             return (
               <button
                 key={tab.id}
@@ -1782,7 +1784,7 @@ export default function AppShell() {
                   }`}
               >
                 <span className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${activeTab === tab.id ? "bg-primary-foreground/15 text-primary-foreground" : "bg-black/5 dark:bg-white/10 text-foreground/80 dark:text-foreground/70 group-hover:bg-primary/10 dark:group-hover:bg-white/15"}`}>
-                  <Icon size={18} strokeWidth={2.4} />
+                  {icon}
                 </span>
                 <span className="flex-1">{tab.label}</span>
                 {activeTab === tab.id && <span className="h-2 w-2 rounded-full bg-primary-foreground" />}
@@ -1812,7 +1814,6 @@ export default function AppShell() {
       {/* Mobile & Tablet Bottom Navigation (Clean pill style) */}
       <nav aria-label="เมนูมือถือ" className="mobile-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-card/95 px-2 py-2 flex items-center gap-1 w-full sm:max-w-xl sm:left-1/2 sm:-translate-x-1/2 sm:mb-3 sm:rounded-2xl sm:border sm:border-border border-t border-border safe-area-bottom backdrop-blur-xl shadow-[0_-10px_30px_rgba(20,83,45,0.10)]">
         {mobilePrimaryTabs.map(tab => {
-          const Icon = tab.icon
           const isActive = activeTab === tab.id
           return (
             <button
@@ -1822,7 +1823,7 @@ export default function AppShell() {
               className={`min-w-0 flex-1 flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl transition-all ${isActive ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/70 dark:text-foreground/60 hover:bg-primary/8"
                 }`}
             >
-              <Icon size={20} className="shrink-0" />
+              <OrchardIcon name={tab.id} size={25} />
               <span className="text-[10px] min-[360px]:text-xs font-semibold truncate max-w-full px-1">{tab.label}</span>
             </button>
           )
@@ -1842,14 +1843,14 @@ export default function AppShell() {
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="end" sideOffset={12} className="w-52 rounded-2xl p-2">
               {mobileOverflowTabs.map(tab => {
-                const Icon = tab.icon
+                const icon = "icon" in tab ? <tab.icon size={21} /> : <OrchardIcon name={tab.id} size={28} />
                 return (
                   <DropdownMenuItem
                     key={tab.id}
                     onSelect={() => setActiveTab(tab.id)}
                     className={`gap-3 rounded-xl px-3 py-3 font-bold ${activeTab === tab.id ? "bg-primary/10 text-primary" : ""}`}
                   >
-                    <Icon size={18} />
+                    {icon}
                     {tab.label}
                   </DropdownMenuItem>
                 )

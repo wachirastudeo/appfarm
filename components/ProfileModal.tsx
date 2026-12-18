@@ -189,11 +189,11 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, onLogin,
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-background px-3 py-2">
                     <p className="text-muted-foreground">สิทธิ์</p>
-                    <p className="font-semibold text-foreground">{user.role === "admin" ? "Admin" : "User"}</p>
+                    <p className="font-semibold text-foreground">{user.role === "admin" ? "ผู้ดูแลระบบ" : "ผู้ใช้งาน"}</p>
                   </div>
                   <div className="rounded-lg bg-background px-3 py-2">
                     <p className="text-muted-foreground">สถานะ</p>
-                    <p className="font-semibold text-foreground">Active</p>
+                    <p className="font-semibold text-foreground">ใช้งานอยู่</p>
                   </div>
                 </div>
               </div>
@@ -216,7 +216,7 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, onLogin,
                 <User size={28} className="text-muted-foreground" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-foreground">ยังไม่ได้เข้าสู่ระบบ</h2>
+                <h2 className="orchard-section-title text-foreground">ยังไม่ได้เข้าสู่ระบบ</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">เข้าสู่ระบบเพื่อบันทึกข้อมูลในเครื่องนี้</p>
               </div>
             </div>

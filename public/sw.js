@@ -1,9 +1,9 @@
-const CACHE_NAME = 'durianflow-v5';
+const CACHE_NAME = 'durianflow-v6';
 const ASSETS = [
   '/',
   '/manifest.webmanifest',
-  '/durian-logo.svg',
-  '/durian-logo.png'
+  '/durian-logo.svg?v=leaf',
+  '/durian-logo.png?v=leaf'
 ];
 
 self.addEventListener('install', (event) => {
@@ -103,8 +103,8 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'สวนทุเรียน';
   const options = {
     body: payload.body || '',
-    icon: '/durian-logo.png',
-    badge: '/durian-logo.png',
+    icon: '/durian-logo.png?v=leaf',
+    badge: '/durian-logo.png?v=leaf',
     tag: payload.tag || undefined,
     data: { url: payload.url || '/' },
   };

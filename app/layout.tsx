@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from 'next'
-import { Prompt, Inter } from 'next/font/google'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/noto-sans-thai'
 import { Analytics } from '@vercel/analytics/next'
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, DEFAULT_TITLE, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
-const prompt = Prompt({ subsets: ['thai', 'latin'], variable: '--font-thai', weight: ['300', '400', '500', '600', '700'] })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -58,9 +56,9 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: '/durian-logo.svg',
-    shortcut: '/durian-logo.svg',
-    apple: '/durian-logo.png',
+    icon: '/durian-logo.svg?v=leaf',
+    shortcut: '/durian-logo.svg?v=leaf',
+    apple: '/durian-logo.png?v=leaf',
   },
 }
 
@@ -76,7 +74,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="th" className={`${inter.variable} ${prompt.variable} bg-background`}>
+    <html lang="th" className="bg-background">
       <body className="font-sans antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}

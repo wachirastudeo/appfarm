@@ -1,4 +1,6 @@
 "use client"
+import DurianLogo from "@/components/DurianLogo"
+import { SITE_NAME } from "@/lib/seo"
 import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
 import type { AppUser } from "@/lib/store"
@@ -7,7 +9,7 @@ import { isLocalDemo, isSupabaseConfigured, isCloudflareMode } from "@/lib/runti
 import { cloudflareRequest, startCloudflareOAuth } from "@/lib/cloudflare/client"
 import { useEscapeToClose } from "@/hooks/useEscapeToClose"
 import { validateEmail, validateText } from "@/lib/form-validation"
-import { X, Mail, Eye, EyeOff, AlertCircle, ShieldCheck, Sparkles } from "lucide-react"
+import { X, Mail, Eye, EyeOff, AlertCircle, ShieldCheck } from "lucide-react"
 
 const AUTH_SLIDES = [
   {
@@ -20,12 +22,12 @@ const AUTH_SLIDES = [
     image: "/images/article-watering.png",
     alt: "ระบบน้ำในสวนทุเรียน",
     title: "วางแผนงานประจำวัน",
-    description: "จัดคิวรดน้ำ ใส่ปุ๋ย และบันทึกกิจกรรมสวน",
+    description: "นัดวันรดน้ำ ใส่ปุ๋ย และตรวจแปลง",
   },
   {
     image: "/images/article-market.png",
     alt: "ตลาดทุเรียน",
-    title: "อ่านความรู้ก่อนตัดสินใจ",
+    title: "บทความดูแลสวน",
     description: "รวมบทความเรื่องโรค น้ำ ปุ๋ย และตลาดทุเรียน",
   },
 ]
@@ -215,7 +217,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
   const reset = () => { setMode("choose"); setError(""); setSuccess(""); setEmail(""); setPassword(""); setName(""); setIsSignUp(false) }
 
   return (
-    <div ref={containerRef} data-escapable-layer="true" className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
+    <div ref={containerRef} role="dialog" aria-modal="true" aria-labelledby="auth-title" data-escapable-layer="true" className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
       <style>{`
         @keyframes authSlideFade {
           0%, 27% { opacity: 1; transform: scale(1); }
@@ -225,6 +227,10 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
         .auth-slide {
           animation: authSlideFade 12s ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .auth-slide { animation: none; }
+          .auth-slide:first-child { opacity: 1; }
+        }
       `}</style>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
@@ -233,13 +239,9 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(93,209,132,0.38),transparent_18rem),linear-gradient(145deg,rgba(255,255,255,0.14),transparent_42%)]" />
           <div className="relative flex h-full flex-col justify-center gap-7">
             <div>
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-2 text-sm font-bold ring-1 ring-white/20">
-                <Sparkles size={16} />
-                Durian Flow OS
-              </div>
-              <h2 className="max-w-sm text-4xl font-black leading-tight">จัดการสวนทุเรียนแบบทีมเดียวจบ</h2>
-              <p className="mt-4 max-w-sm text-sm font-semibold leading-6 text-white/72">
-                เข้าสู่ระบบเพื่อดูข้อมูลสวน บทความ งานประจำวัน และหลังบ้านสำหรับผู้ดูแล
+              <h2 className="max-w-sm text-4xl font-black leading-tight">ทุกแปลงในที่เดียว</h2>
+              <p className="mt-4 max-w-sm text-base font-medium leading-7 text-white/90">
+                ดูงานวันนี้ บันทึกการรดน้ำและฝนตก แล้วติดตามผลของแต่ละแปลง
               </p>
             </div>
             <div aria-hidden="true" className="relative h-[min(34dvh,18rem)] min-h-56 overflow-hidden rounded-[1.5rem] bg-white/10 shadow-2xl shadow-black/20 ring-1 ring-white/16">
@@ -263,7 +265,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
 
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-gray-500 shadow-sm transition-colors hover:bg-gray-100 hover:text-gray-700"
+          aria-label="ปิดหน้าต่างเข้าสู่ระบบ"
+          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-gray-500 shadow-sm transition-colors hover:bg-gray-100 hover:text-gray-700"
         >
           <X size={16} />
         </button>
@@ -271,24 +274,24 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
         <div className="px-5 py-7 sm:px-8 md:py-10">
           <div className="mb-7 pt-6 text-center md:pt-0">
             <div className="mb-1 flex items-center justify-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 shadow-lg shadow-emerald-600/25">
-                <ShieldCheck size={18} className="text-white" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-md shadow-emerald-600/20">
+                <DurianLogo size={40} alt="" />
               </div>
-              <span className="text-sm font-bold tracking-tight text-gray-900">Durian Flow</span>
+              <span className="text-lg font-bold tracking-tight text-emerald-950">{SITE_NAME}</span>
             </div>
-            <h2 className="mt-5 text-2xl font-black text-gray-950">
+            <h2 id="auth-title" className="mt-5 orchard-title text-gray-950">
               {mode === "forgot"
                 ? "ลืมรหัสผ่าน"
                 : mode === "email"
                   ? (isSignUp ? "สร้างบัญชีใหม่" : "เข้าสู่ระบบ")
-                  : "ยินดีต้อนรับ"}
+                  : "เข้าสู่ระบบ"}
             </h2>
-            <p className="text-sm text-gray-400 mt-0.5">
+            <p className="text-sm text-gray-600 mt-0.5">
               {mode === "forgot"
                 ? "กรอกอีเมลเพื่อรับลิงก์ตั้งรหัสผ่านใหม่"
                 : mode === "email"
                   ? (isSignUp ? "กรอกข้อมูลเพื่อเริ่มต้น" : "กรอกอีเมลและรหัสผ่าน")
-                  : "เลือกวิธีเข้าสู่ระบบ"}
+                  : "เลือกบัญชีที่ต้องการใช้"}
             </p>
           </div>
 
@@ -377,13 +380,13 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
               <button
                 type="button"
                 onClick={() => { setMode("email"); setError(""); setSuccess("") }}
-                className="text-xs text-gray-400 hover:text-gray-600 transition-colors flex items-center gap-1 -mt-2 mb-1"
+                className="text-sm text-emerald-800 hover:text-emerald-950 transition-colors flex items-center gap-1 -mt-2 mb-1"
               >
                 ← กลับ
               </button>
 
               <div className="space-y-1.5">
-                <label htmlFor={resetEmailInputId} className="text-xs font-semibold text-gray-500">อีเมล</label>
+                <label htmlFor={resetEmailInputId} className="text-sm font-semibold text-gray-700">อีเมล</label>
                 <input
                   id={resetEmailInputId}
                   name="email"
@@ -426,14 +429,14 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
               <button
                 type="button"
                 onClick={reset}
-                className="text-xs text-gray-400 hover:text-gray-600 transition-colors flex items-center gap-1 -mt-2 mb-1"
+                className="text-sm text-emerald-800 hover:text-emerald-950 transition-colors flex items-center gap-1 -mt-2 mb-1"
               >
                 ← กลับ
               </button>
 
               {isSignUp && (
                 <div className="space-y-1.5">
-                  <label htmlFor={signupNameInputId} className="text-xs font-semibold text-gray-500">ชื่อ</label>
+                  <label htmlFor={signupNameInputId} className="text-sm font-semibold text-gray-700">ชื่อ</label>
                   <input
                     id={signupNameInputId}
                     name="name"
@@ -448,7 +451,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
               )}
 
               <div className="space-y-1.5">
-                <label htmlFor={emailInputId} className="text-xs font-semibold text-gray-500">อีเมล</label>
+                <label htmlFor={emailInputId} className="text-sm font-semibold text-gray-700">อีเมล</label>
                 <input
                   id={emailInputId}
                   name="email"
@@ -462,7 +465,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor={passwordInputId} className="text-xs font-semibold text-gray-500">รหัสผ่าน</label>
+                <label htmlFor={passwordInputId} className="text-sm font-semibold text-gray-700">รหัสผ่าน</label>
                 <div className="relative">
                   <input
                     id={passwordInputId}
@@ -513,7 +516,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
               <button
                 type="button"
                 onClick={() => { setIsSignUp(v => !v); setError(""); setSuccess("") }}
-                className="w-full text-center text-xs text-gray-400 hover:text-gray-600 transition-colors py-0.5"
+                className="w-full text-center text-sm text-emerald-800 hover:text-emerald-950 transition-colors py-0.5"
               >
                 {isSignUp ? "มีบัญชีแล้ว? เข้าสู่ระบบ" : "ยังไม่มีบัญชี? สมัครฟรี"}
               </button>
@@ -522,7 +525,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, authenticat
                 <button
                   type="button"
                   onClick={openForgotMode}
-                  className="w-full text-center text-xs text-gray-400 hover:text-gray-600 transition-colors py-0.5"
+                  className="w-full text-center text-sm text-emerald-800 hover:text-emerald-950 transition-colors py-0.5"
                 >
                   ลืมรหัสผ่าน?
                 </button>

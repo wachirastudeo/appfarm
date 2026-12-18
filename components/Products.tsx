@@ -112,7 +112,7 @@ export default function Products({
           <>
             <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-3xl font-black text-foreground">ปุ๋ยและยาทั้งหมด</h2>
+                <h2 className="orchard-title text-foreground">สินค้าแนะนำ</h2>
                 <p className="text-base font-bold text-muted-foreground">รายการแนะนำสำหรับสวนทุเรียน</p>
               </div>
               <div className="relative w-full sm:max-w-md">

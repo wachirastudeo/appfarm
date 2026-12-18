@@ -84,7 +84,7 @@ export default function PrintReportView({ printData, onClose }: Props) {
 
       {/* Report Footer */}
       <div className="mt-12 pt-8 border-t border-gray-200 text-center text-xs text-gray-400 print-page-break-avoid">
-        <p>เอกสารนี้ออกโดยระบบจัดการสวนทุเรียนอัจฉริยะ DurianFlow</p>
+        <p>เอกสารจาก Durian Flow</p>
         <div className="mt-8 flex justify-around">
           <div className="flex flex-col items-center">
             <div className="w-40 border-b border-gray-400 h-10 mb-2"></div>

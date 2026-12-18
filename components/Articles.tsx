@@ -1,4 +1,5 @@
 "use client"
+import OrchardIcon from "./OrchardIcon"
 import { useEffect, useMemo, useState } from "react"
 import type { Article, Product } from "@/lib/store"
 import { absoluteUrl, articleJsonLd, createExcerpt, createSlug, DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, DEFAULT_TITLE, safeHttpUrl, serializeJsonLd, SITE_NAME, SITE_URL } from "@/lib/seo"
@@ -315,7 +316,7 @@ export default function Articles({
       {/* Sleek Premium Header */}
       <div className="flex flex-col gap-2 pt-0 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
-          <h2 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl">คลังความรู้</h2>
+          <h2 className="orchard-title text-foreground"><OrchardIcon name="articles" size={40} />บทความดูแลสวน</h2>
           <p className="mt-1 text-sm text-muted-foreground font-semibold sm:text-base">สาระน่ารู้และคำแนะนำสำหรับการดูแลสวนทุเรียน</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 xl:max-w-[40rem] xl:justify-end">

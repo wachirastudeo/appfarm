@@ -100,11 +100,11 @@ export default function LineBot() {
                 <Image src="/line-channel-icon.png" alt="LINE" width={40} height={40} className="h-10 w-10 rounded-xl" priority />
               </div>
               <div>
-                <p className="text-xs font-black uppercase tracking-[0.22em] text-[#A9DDB8]">Automation studio</p>
+                <p className="text-xs font-black  text-[#A9DDB8]">ระบบตอบข้อความ</p>
                 <p className="mt-1 text-sm font-bold text-white/70">LINE Official Account</p>
               </div>
             </div>
-            <h1 className="mt-6 text-3xl font-black leading-tight tracking-tight sm:text-4xl">ให้ LINE ช่วยดูแลสวนแทนคุณ</h1>
+            <h1 className="mt-6 orchard-title">จัดการ LINE Bot</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-white/70 sm:text-base">ส่งสรุปงาน สภาพอากาศ และการแจ้งเตือนสำคัญให้ทีมสวนตรงเวลา พร้อมจัดการข้อความจากที่เดียว</p>
           </div>
           <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/15 bg-white/8 px-4 py-3 backdrop-blur-sm">
@@ -148,8 +148,8 @@ export default function LineBot() {
         <section className="orchard-card rounded-2xl p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#176B45] dark:text-[#8FD19E]">Message preview</p>
-              <h2 className="mt-2 text-xl font-black text-foreground">หน้าตาที่ลูกค้าจะเห็นใน LINE</h2>
+              <p className="text-xs font-black  text-[#176B45] dark:text-[#8FD19E]">ตัวอย่างข้อความ</p>
+              <h2 className="mt-2 text-xl font-black text-foreground">ข้อความที่ลูกค้าเห็นใน LINE</h2>
             </div>
             <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs font-black text-foreground transition-colors hover:border-primary hover:text-primary">
               <ExternalLink size={14} /> เปิดตัวอย่าง
@@ -209,7 +209,7 @@ export default function LineBot() {
         <section className="orchard-card rounded-2xl p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#176B45] dark:text-[#8FD19E]">Channel setup</p>
+              <p className="text-xs font-black  text-[#176B45] dark:text-[#8FD19E]">การเชื่อมต่อ LINE</p>
               <h2 className="mt-2 text-xl font-black text-foreground">ตั้งค่าการเชื่อมต่อ</h2>
             </div>
             <Settings2 size={20} className="text-muted-foreground" />
@@ -241,7 +241,7 @@ export default function LineBot() {
 
       <section className="orchard-card rounded-2xl p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#176B45] dark:text-[#8FD19E]">Quick templates</p><h2 className="mt-2 text-xl font-black text-foreground">เลือกชุดข้อความอัตโนมัติ</h2></div>
+          <div><p className="text-xs font-black  text-[#176B45] dark:text-[#8FD19E]">ข้อความสำเร็จรูป</p><h2 className="mt-2 text-xl font-black text-foreground">เลือกชุดข้อความอัตโนมัติ</h2></div>
           <button type="button" className="inline-flex items-center gap-2 self-start text-xs font-black text-primary sm:self-auto"><Plus size={15} /> สร้างชุดข้อความใหม่</button>
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">

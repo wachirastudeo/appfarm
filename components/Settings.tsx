@@ -1,4 +1,5 @@
 "use client"
+import { SITE_NAME } from "@/lib/seo"
 import { useEffect, useRef, useState } from "react"
 import { Settings as SettingsIcon, Download, Upload, Trash2, Moon, Sun, Info, ChevronRight, Bell, Shield, X, ImageIcon, MapPin, CheckCircle2, User, LogOut } from "lucide-react"
 import type { AppUser, SiteSettings } from "@/lib/store"
@@ -372,8 +373,8 @@ export default function Settings({
     const title = "เปิดการแจ้งเตือนแล้ว"
     const options: NotificationOptions = {
       body: "แอปจะเตือนงานครบกำหนดและช่วงใกล้เก็บเกี่ยวขณะเปิดแอป",
-      icon: "/durian-logo.png",
-      badge: "/durian-logo.png",
+      icon: "/durian-logo.png?v=leaf",
+      badge: "/durian-logo.png?v=leaf",
       data: { url: "/" },
     }
     const registration =
@@ -436,7 +437,7 @@ export default function Settings({
               <SettingsIcon size={20} className="text-primary" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-foreground">ตั้งค่า</h2>
+              <h2 className="orchard-section-title text-foreground">ตั้งค่า</h2>
               <p className="text-xs text-muted-foreground">จัดการข้อมูลและการตั้งค่าแอป</p>
             </div>
           </div>
@@ -453,7 +454,7 @@ export default function Settings({
 
       {currentUser && (
         <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">บัญชีผู้ใช้</h2>
+          <h2 className="text-sm font-bold text-foreground px-1">บัญชีผู้ใช้</h2>
           <div className="bg-card border border-border rounded-xl p-4">
             <div className="flex items-center gap-3">
               {currentUser.avatar ? (
@@ -488,7 +489,7 @@ export default function Settings({
 
       {/* Farm Info Section */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">ข้อมูลสวน</h2>
+        <h2 className="text-sm font-bold text-foreground px-1">ข้อมูลสวน</h2>
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between">
             <div className="flex-1">
@@ -602,7 +603,7 @@ export default function Settings({
 
       {/* Location Section */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">ตำแหน่งสวน</h2>
+        <h2 className="text-sm font-bold text-foreground px-1">ตำแหน่งสวน</h2>
         <div className="bg-card border border-border rounded-xl p-4 space-y-3">
           {/* Current saved */}
           {location && (
@@ -661,7 +662,7 @@ export default function Settings({
 
       {/* Appearance Section */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">การแสดงผล</h2>
+        <h2 className="text-sm font-bold text-foreground px-1">การแสดงผล</h2>
         <div className="bg-card border border-border rounded-xl divide-y divide-border">
           <button onClick={toggleTheme} className="w-full p-4 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-xl">
             <div className="flex items-center gap-3">
@@ -714,7 +715,7 @@ export default function Settings({
 
       {/* Data Management Section */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">จัดการข้อมูล</h2>
+        <h2 className="text-sm font-bold text-foreground px-1">จัดการข้อมูล</h2>
         <div className="bg-card border border-border rounded-xl divide-y divide-border">
           <button onClick={handleExportData} className="w-full p-4 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-xl">
             <div className="flex items-center gap-3">
@@ -759,14 +760,14 @@ export default function Settings({
 
       {/* About Section */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">เกี่ยวกับ</h2>
+        <h2 className="text-sm font-bold text-foreground px-1">เกี่ยวกับ</h2>
         <div className="bg-card border border-border rounded-xl divide-y divide-border">
           <div className="p-4 flex items-center gap-3">
             <div className="p-2 bg-primary/10 rounded-lg">
               <Info size={18} className="text-primary" />
             </div>
             <div className="text-left flex-1">
-              <p className="text-sm font-semibold text-foreground">Durian Smart Orchard</p>
+              <p className="text-sm font-semibold text-foreground">{SITE_NAME}</p>
               <p className="text-xs text-muted-foreground">เวอร์ชัน {APP_VERSION}</p>
             </div>
           </div>

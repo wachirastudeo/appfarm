@@ -1,7 +1,11 @@
 "use client"
-import { useEffect, useMemo, useState } from "react"
-import { Activity, ActivityType, ACTIVITY_LABELS, Plot, useAppData } from "@/lib/store"
-import { validateText } from "@/lib/form-validation"
+import OrchardIcon from "./OrchardIcon"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Activity, ActivityType, ACTIVITY_LABELS, useAppData } from "@/lib/store"
+import { CloudRain } from "lucide-react"
+import { FieldError } from "@/components/ui/field"
+import { getLocalDateInputValue } from "@/lib/calendar"
+import { validateDate, validateText } from "@/lib/form-validation"
 import { Plus, Trash2, Sprout, Droplets, Scissors, PackageSearch, Zap, ClipboardList, MoreHorizontal, Clock, ListFilter, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download } from "lucide-react"
 import { exportOperationsToCSV } from "@/lib/report-utils"
 import { PrintReportData } from "./PrintReportView"
@@ -16,18 +20,20 @@ interface Props {
 }
 
 const ACTIVITY_ICONS: Record<ActivityType, React.ElementType> = {
+  rain: CloudRain,
   fertilize: Sprout, spray: Zap, water: Droplets, prune: Scissors,
   harvest: PackageSearch, inspect: ClipboardList, other: MoreHorizontal,
 }
 // Per-activity color theme: vivid icon chip + accent bar (light & dark)
 const ACTIVITY_THEME: Record<ActivityType, { chip: string; accent: string; icon: string }> = {
-  fertilize: { chip: "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400", accent: "bg-emerald-400", icon: "text-emerald-500" },
-  spray:     { chip: "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400", accent: "bg-amber-400", icon: "text-amber-500" },
-  water:     { chip: "bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400", accent: "bg-sky-400", icon: "text-sky-500" },
-  prune:     { chip: "bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400", accent: "bg-orange-400", icon: "text-orange-500" },
-  harvest:   { chip: "bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400", accent: "bg-rose-400", icon: "text-rose-500" },
-  inspect:   { chip: "bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400", accent: "bg-violet-400", icon: "text-violet-500" },
-  other:     { chip: "bg-slate-100 text-slate-600 dark:bg-slate-800/50 dark:text-slate-300", accent: "bg-slate-400", icon: "text-slate-500" },
+  rain: { chip: "bg-indigo-600", accent: "bg-indigo-400", icon: "text-indigo-500" },
+  fertilize: { chip: "bg-emerald-600", accent: "bg-emerald-400", icon: "text-emerald-500" },
+  spray:     { chip: "bg-amber-600", accent: "bg-amber-400", icon: "text-amber-500" },
+  water:     { chip: "bg-sky-600", accent: "bg-sky-400", icon: "text-sky-500" },
+  prune:     { chip: "bg-orange-600", accent: "bg-orange-400", icon: "text-orange-500" },
+  harvest:   { chip: "bg-rose-600", accent: "bg-rose-400", icon: "text-rose-500" },
+  inspect:   { chip: "bg-violet-600", accent: "bg-violet-400", icon: "text-violet-500" },
+  other:     { chip: "bg-slate-600", accent: "bg-slate-400", icon: "text-slate-500" },
 }
 const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
 const DAYS_TH = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
@@ -37,7 +43,7 @@ function formatDate(iso: string) {
 }
 
 function toInputDate(date: Date) {
-  return date.toISOString().split("T")[0]
+  return getLocalDateInputValue(date)
 }
 
 function toSafeActivityDate(value: string) {
@@ -56,6 +62,16 @@ function getFirstDayOfMonth(year: number, month: number) {
 
 export default function ActivityLog({ data, addActivity, deleteActivity, updateActivity, onPrint }: Props) {
   const [showForm, setShowForm] = useState(false)
+  const [error, setError] = useState<{ field: string; message: string } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (showForm) {
+      setError(null)
+      setSaved(false)
+      formRef.current?.scrollIntoView({ block: "start" })
+    }
+  }, [showForm])
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<ActivityType | "all">("all")
@@ -66,7 +82,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(false)
   const [form, setForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: getLocalDateInputValue(),
     plotId: data.plots[0]?.id ?? "",
     activityType: "fertilize" as ActivityType,
     description: "",
@@ -86,15 +102,22 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
     }
   }, [])
 
-  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k: string, v: unknown) => {
+    setForm(f => ({ ...f, [k]: v }))
+    if (error?.field === k) setError(null)
+  }
 
   const handleSave = () => {
     const description = validateText("รายละเอียด", form.description, { maxLength: 500, allowMultiline: true })
-    const invalid = [description].find(result => !result.ok)
-    if (invalid && !invalid.ok) {
-      alert(invalid.message)
-      return
+    const date = validateDate("วันที่", form.date)
+    for (const [field, result] of [["date", date], ["description", description]] as const) {
+      if (!result.ok) {
+        setError({ field, message: result.message })
+        document.getElementById(`activity-${field}`)?.focus()
+        return
+      }
     }
+    setError(null)
     const activityData = {
       ...form,
       plotId: form.plotId || "",
@@ -110,18 +133,26 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
       addActivity(activityData)
     }
     
-    setForm({ date: new Date().toISOString().split("T")[0], plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
+    setForm({ date: getLocalDateInputValue(), plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
     setShowForm(false)
+    const savedDate = new Date(activityData.date)
+    setSelectedYear(savedDate.getFullYear())
+    setSelectedMonth(savedDate.getMonth())
+    if (selectedDay) setSelectedDay(form.date)
+    if (filter !== "all") setFilter(form.activityType)
+    setCurrentPage(1)
+    setSaved(true)
   }
 
   const handleEdit = (act: Activity) => {
     setForm({
-      date: act.date.split("T")[0],
+      date: getLocalDateInputValue(new Date(act.date)),
       plotId: act.plotId,
       activityType: act.activityType,
       description: act.description,
       cost: 0,
     })
+    setError(null)
     setEditingId(act.id)
     setShowForm(true)
   }
@@ -129,7 +160,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
   const handleCancel = () => {
     setShowForm(false)
     setEditingId(null)
-    setForm({ date: new Date().toISOString().split("T")[0], plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
+    setForm({ date: getLocalDateInputValue(), plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
   }
 
   const plotName = (id: string) => id ? data.plots.find(p => p.id === id)?.name ?? id : "ไม่ระบุแปลง"
@@ -142,7 +173,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
         const d = new Date(a.date)
         if (timeFilter === "month") {
           const inMonth = d.getMonth() === selectedMonth && d.getFullYear() === selectedYear
-          return inMonth && (!selectedDay || a.date.split("T")[0] === selectedDay)
+          return inMonth && (!selectedDay || getLocalDateInputValue(new Date(a.date)) === selectedDay)
         }
         return d.getFullYear() === selectedYear
       })
@@ -165,7 +196,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
       .forEach(a => {
         const d = new Date(a.date)
         if (d.getMonth() !== selectedMonth || d.getFullYear() !== selectedYear) return
-        const date = a.date.split("T")[0]
+        const date = getLocalDateInputValue(new Date(a.date))
         map[date] = (map[date] ?? 0) + 1
       })
     return map
@@ -206,12 +237,73 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
     }
   }
 
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(today)
+    day.setDate(day.getDate() - 6 + i)
+    return { key: toInputDate(day), label: DAYS_TH[day.getDay()], date: day.getDate() }
+  })
+  const waterDays = new Set<string>()
+  const rainDays = new Set<string>()
+  for (const activity of data.activities) {
+    if (activity.activityType === "water") waterDays.add(toInputDate(new Date(activity.date)))
+    if (activity.activityType === "rain") rainDays.add(toInputDate(new Date(activity.date)))
+  }
+  const suggestions = form.activityType === "water" ? ["15 นาที", "30 นาที", "45 นาที", "60 นาที"]
+    : form.activityType === "rain" ? ["ฝนปรอย", "ฝนปานกลาง", "ฝนหนัก"] : []
+
   return (
     <div className="space-y-4">
+      {!showForm && (
+        <section className="rounded-3xl bg-gradient-to-br from-[#094836] to-[#10394b] p-4 text-white shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="orchard-title">น้ำและฝนในสวน</h2>
+            <span className="text-sm text-emerald-100">7 วันล่าสุด · ทุกแปลง</span>
+          </div>
+          <div className="mt-4 grid grid-cols-7 gap-1 sm:gap-2">
+            {week.map(day => (
+              <button key={day.key} aria-pressed={selectedDay === day.key}
+                aria-label={`${day.key} ${waterDays.has(day.key) ? "รดน้ำ" : ""} ${rainDays.has(day.key) ? "ฝนตก" : ""}`}
+                onClick={() => {
+                  const date = new Date(day.key + "T12:00:00")
+                  setTimeMode("month")
+                  setSelectedYear(date.getFullYear())
+                  setSelectedMonth(date.getMonth())
+                  setSelectedDay(selectedDay === day.key ? null : day.key)
+                  setFilter("all")
+                }}
+                className={`flex min-w-0 flex-col items-center rounded-xl py-2 hover:bg-white/20 ${selectedDay === day.key ? "bg-white/20 ring-2 ring-white" : day.key === todayDate ? "bg-white/15 ring-1 ring-emerald-300" : "bg-white/5"}`}>
+                <span className="text-xs text-emerald-100">{day.key === todayDate ? "วันนี้" : day.label}</span>
+                <strong className="text-lg">{day.date}</strong>
+                <span className="flex h-4 items-center gap-0.5">
+                  {waterDays.has(day.key) && <Droplets size={13} className="text-sky-300" />}
+                  {rainDays.has(day.key) && <CloudRain size={13} className="text-indigo-200" />}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-4">
+            {(["water", "rain"] as const).map(type => {
+              const days = type === "water" ? waterDays : rainDays
+              return (
+                <button key={type} onClick={() => {
+                  setForm({ date: selectedDay ?? todayDate, plotId: "", activityType: type, description: "", cost: 0 })
+                  setShowForm(true)
+                }} className="flex min-w-0 items-center justify-between gap-1 rounded-2xl bg-white p-3 text-left text-slate-900 transition hover:bg-emerald-50 sm:p-4">
+                  <span>
+                    <span className="flex flex-wrap items-center gap-1 font-bold"><OrchardIcon name={type} size={30} />{ACTIVITY_LABELS[type]}</span>
+                    <span className="text-xs text-slate-600">{week.filter(day => days.has(day.key)).length} จาก 7 วัน</span>
+                  </span>
+                  <Plus size={20} className="shrink-0" />
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
       <div className="space-y-2 lg:flex lg:items-center lg:justify-between lg:space-y-0">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-foreground">บันทึกสวน</h2>
-          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:hidden">
+          <h2 className="orchard-section-title text-foreground">บันทึกสวน</h2>
+          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="flex min-h-12 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:hidden">
             <Plus size={16} />{showForm ? "ยกเลิก" : "บันทึก"}
           </button>
         </div>
@@ -318,7 +410,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
             )}
           </div>
 
-          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="hidden items-center gap-2 rounded-xl bg-primary px-4 py-2 text-base font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:flex">
+          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="hidden min-h-12 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-base font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:flex">
             <Plus size={16} />{showForm ? "ยกเลิก" : "บันทึก"}
           </button>
         </div>
@@ -365,46 +457,59 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
         </div>
       )}
 
+      <p role="status" className={saved ? "text-sm font-bold text-primary" : "sr-only"}>{saved ? "บันทึกกิจกรรมเรียบร้อยแล้ว" : ""}</p>
       {showForm && (
-        <div className="bg-[#E7F3EC] rounded-xl p-4 space-y-3 border border-[#B9DCC8]">
-          <h3 className="font-bold text-foreground text-base">{editingId ? "แก้ไขบันทึกสวน" : "บันทึกสวนใหม่"}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-base font-bold text-[#527060] mb-1.5 block uppercase tracking-wider">วันที่</label>
-              <input type="date" value={form.date} onChange={e => set("date", e.target.value)} className="w-full bg-[#F7FBF8] border border-[#B9DCC8] rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all" />
+        <form ref={formRef} noValidate onSubmit={e => { e.preventDefault(); handleSave() }} className="orchard-form scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4 shadow-sm">
+          <div>
+            <h3 className="font-bold text-foreground text-base">{editingId ? "แก้ไขบันทึกสวน" : "บันทึกสวนใหม่"}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">แตะเลือกกิจกรรม แล้วเลือกวันที่และแปลงที่ทำงาน</p>
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="font-bold">ประเภทกิจกรรม</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(Object.keys(ACTIVITY_LABELS) as ActivityType[]).map(t => {
+                const Icon = ACTIVITY_ICONS[t]
+                return <button key={t} type="button" aria-pressed={form.activityType === t} onClick={() => set("activityType", t)} className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-bold ${form.activityType === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}><Icon size={20} aria-hidden="true" className="shrink-0" />{ACTIVITY_LABELS[t]}</button>
+              })}
             </div>
-            <div>
-              <label className="text-base font-bold text-[#527060] mb-1.5 block uppercase tracking-wider">แปลง</label>
-              <select value={form.plotId} onChange={e => set("plotId", e.target.value)} className="w-full bg-[#F7FBF8] border border-[#B9DCC8] rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
+          </fieldset>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="activity-date" className="block font-bold">วันที่ *</label>
+              <input id="activity-date" required type="date" value={form.date} onChange={e => set("date", e.target.value)} onInput={e => set("date", e.currentTarget.value)} aria-invalid={error?.field === "date"} aria-describedby={error?.field === "date" ? "activity-date-error" : undefined} className="rounded-xl border px-4 py-3 font-bold" />
+              {error?.field === "date" && <FieldError id="activity-date-error">{error.message}</FieldError>}
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="activity-plotId" className="block font-bold">แปลง (ไม่บังคับ)</label>
+              <select id="activity-plotId" value={form.plotId} onChange={e => set("plotId", e.target.value)} className="rounded-xl border px-4 py-3 font-bold">
                 <option value="">ไม่ระบุแปลง</option>
                 {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
           </div>
-          <div>
-            <label className="text-base font-bold text-[#527060] mb-1.5 block uppercase tracking-wider">ประเภทกิจกรรม</label>
-            <select 
-              value={form.activityType} 
-              onChange={e => set("activityType", e.target.value)} 
-              className="w-full bg-[#F7FBF8] border border-[#B9DCC8] rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
-            >
-              {(Object.keys(ACTIVITY_LABELS) as ActivityType[]).map(t => (
-                <option key={t} value={t}>{ACTIVITY_LABELS[t]}</option>
-              ))}
-            </select>
+          <div className="space-y-1.5">
+            <label htmlFor="activity-description" className="block font-bold">รายละเอียด (ไม่บังคับ)</label>
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map(value => (
+                  <button type="button" key={value} className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-bold hover:border-primary"
+                    onClick={() => set("description", suggestions.includes(form.description) || !form.description.trim() ? value : `${form.description.trim()} ${value}`.slice(0, 500))}>
+                    {value}
+                  </button>
+                ))}
+              </div>
+            )}
+            <textarea id="activity-description" maxLength={500} value={form.description} onChange={e => set("description", e.target.value)} rows={3} aria-invalid={error?.field === "description"} aria-describedby={error?.field === "description" ? "activity-description-error" : undefined} className="resize-y rounded-xl border px-4 py-3" placeholder={form.activityType === "rain" ? "เช่น ฝนตกช่วงบ่าย 12 มม." : form.activityType === "water" ? "เช่น เปิดสปริงเกลอร์ 30 นาที" : "เช่น ชื่อปุ๋ย ปริมาณที่ใช้ หรือสิ่งที่พบในสวน"} />
+            {error?.field === "description" && <FieldError id="activity-description-error">{error.message}</FieldError>}
           </div>
-          <div>
-            <label className="text-base font-bold text-[#527060] mb-1.5 block uppercase tracking-wider">รายละเอียด</label>
-            <textarea value={form.description} onChange={e => set("description", e.target.value)} rows={2} className="w-full bg-[#F7FBF8] border border-[#B9DCC8] rounded-xl px-4 py-3 text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all" placeholder="บันทึกรายละเอียดกิจกรรม..." />
+          <div className="orchard-form-actions">
+            <button type="button" onClick={handleCancel} className="rounded-xl border border-border bg-background px-3 font-bold text-foreground">ยกเลิก</button>
+            <button type="submit" className="rounded-xl bg-primary px-3 font-bold text-primary-foreground active:scale-[0.98]">{editingId ? "บันทึกการแก้ไข" : "บันทึกกิจกรรม"}</button>
           </div>
-          <div className="flex gap-3 pt-2">
-            <button onClick={handleCancel} className="flex-1 bg-[#F7FBF8] border border-[#B9DCC8] rounded-xl py-3 text-[#527060] font-bold hover:bg-[#E7F3EC] transition-colors">ยกเลิก</button>
-            <button onClick={handleSave} className="flex-1 bg-primary text-primary-foreground rounded-xl py-3 font-bold hover:bg-[#0F5A34] shadow-lg shadow-primary/20 transition-all active:scale-95">{editingId ? "บันทึกการแก้ไข" : "บันทึกข้อมูล"}</button>
-          </div>
-        </div>
+        </form>
       )}
 
-      <div className="flex flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto sm:pb-1 sm:scrollbar-hide">
+      <div className="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap [&>button]:shrink-0 [&>button]:min-h-10">
         <button onClick={() => setFilter("all")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black border transition-all ${filter === "all" ? "bg-primary text-primary-foreground border-primary shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "border-[#B9DCC8] bg-white text-[#146B3E] hover:border-primary/50"}`}>
           <ListFilter size={14} /> ทั้งหมด
         </button>
@@ -441,7 +546,7 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
             <div key={a.id} className="relative flex items-start gap-3.5 overflow-hidden rounded-2xl border border-[#B9DCC8] dark:border-[#31533D] bg-white dark:bg-[#14291E] p-4 pl-5 shadow-[0_10px_24px_rgba(20,107,62,0.08)] transition-all group hover:border-primary/50 hover:-translate-y-0.5 transform-gpu">
               {/* color accent bar */}
               <span className={`absolute left-0 top-0 h-full w-1.5 ${theme.accent}`} />
-              <div className={`p-3 rounded-xl shrink-0 ${theme.chip}`}>
+              <div className={`orchard-icon size-11 ${theme.chip}`}>
                 <Icon size={20} />
               </div>
               <div className="flex-1 min-w-0">

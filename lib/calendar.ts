@@ -4,8 +4,30 @@ import { Task } from "@/lib/store"
 
 const APP_NAME = "Durian Flow"
 
+export function getLocalDateInputValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+export function getTaskScheduleDates(date: string, repeat?: { everyDays: number; months: number }): Date[] {
+  const start = new Date(`${date}T00:00:00`)
+  if (Number.isNaN(start.getTime()) || getLocalDateInputValue(start) !== date) return []
+  if (!repeat) return [start]
+  if (!Number.isInteger(repeat.everyDays) || repeat.everyDays < 1 || repeat.everyDays > 365 ||
+      !Number.isInteger(repeat.months) || repeat.months < 1 || repeat.months > 24) return []
+
+  // Clamp month-end dates so a January 31 start ends in February, not March.
+  const end = new Date(start.getFullYear(), start.getMonth() + repeat.months + 1, 0)
+  end.setDate(Math.min(start.getDate(), end.getDate()))
+  const dates: Date[] = []
+  for (let cursor = new Date(start); cursor <= end;
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + repeat.everyDays)) {
+    dates.push(new Date(cursor))
+  }
+  return dates
+}
+
 function datePart(value: string) {
-  return value.split("T")[0]
+  return value.includes("T") ? getLocalDateInputValue(new Date(value)) : value
 }
 
 function compactDate(value: string) {

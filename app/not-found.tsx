@@ -1,7 +1,8 @@
+import Link from "next/link"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "404: This page could not be found.",
+  title: "ไม่พบหน้านี้",
   robots: {
     index: false,
     follow: false,
@@ -17,13 +18,10 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div style={{ fontFamily: 'system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji"', height: "100vh", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-      <div>
-        <h1 className="next-error-h1" style={{ display: "inline-block", margin: "0 20px 0 0", padding: "0 23px 0 0", fontSize: 24, fontWeight: 500, verticalAlign: "top", lineHeight: "49px" }}>404</h1>
-        <div style={{ display: "inline-block" }}>
-          <h2 style={{ fontSize: 14, fontWeight: 400, lineHeight: "49px", margin: 0 }}>This page could not be found.</h2>
-        </div>
-      </div>
-    </div>
+    <main className="grid min-h-dvh place-content-center gap-4 px-5 text-center">
+      <p className="text-5xl font-bold text-primary">404</p>
+      <h1 className="orchard-title">ไม่พบหน้าที่คุณต้องการ</h1>
+      <Link href="/" className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground">กลับหน้าหลัก</Link>
+    </main>
   )
 }

@@ -48,7 +48,7 @@ export default function PwaInstallModal({ isOpen, onClose, isIos, canInstallDire
               <Smartphone size={20} />
             </span>
             <div>
-              <h3 className="text-base font-black text-foreground">ติดตั้งแอปพลิเคชัน</h3>
+              <h3 className="orchard-section-title text-foreground">ติดตั้งแอป</h3>
               <p className="text-xs font-bold text-muted-foreground">ติดตั้งบนมือถือหรือคอมพิวเตอร์เพื่อใช้งานสะดวกขึ้น</p>
             </div>
           </div>

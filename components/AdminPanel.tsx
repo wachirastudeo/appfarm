@@ -362,7 +362,7 @@ export default function AdminPanel({
             <Shield size={14} />
             Admin Control
           </div>
-          <h2 className="text-2xl font-black">หลังบ้านผู้ดูแลระบบ</h2>
+          <h2 className="orchard-title">ผู้ดูแลระบบ</h2>
           <p className="mt-1 text-sm font-semibold text-white/70">จัดการเว็บไซต์ บทความ สินค้า Affiliate และผู้ใช้งาน</p>
         </div>
         {message && <div className="rounded-2xl bg-white px-4 py-2 text-sm font-bold text-[#0F4A2E]">{message}</div>}
@@ -637,7 +637,7 @@ export default function AdminPanel({
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-black text-muted-foreground">Meta title</span>
+                        <span className="text-xs font-black text-muted-foreground">ชื่อหน้าเว็บ</span>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold text-muted-foreground">{articleDraft.metaTitle?.length || 0} อักษร</span>
                           {(() => {
@@ -657,7 +657,7 @@ export default function AdminPanel({
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-black text-muted-foreground">Meta description</span>
+                        <span className="text-xs font-black text-muted-foreground">คำอธิบายหน้าเว็บ</span>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold text-muted-foreground">{articleDraft.metaDescription?.length || 0} อักษร</span>
                           {(() => {
@@ -945,8 +945,8 @@ export default function AdminPanel({
           <AdminInput label="อีเมล" value={userDraft.email} onChange={email => setUserDraft(v => ({ ...v, email }))} type="email" required />
           <AdminInput label="รหัสผ่าน" value={userDraft.password} onChange={password => setUserDraft(v => ({ ...v, password }))} type="password" required />
           <select value={userDraft.role} onChange={e => setUserDraft(v => ({ ...v, role: e.target.value as AppUser["role"] }))} className="self-end rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold outline-none">
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
+            <option value="user">ผู้ใช้งาน</option>
+            <option value="admin">ผู้ดูแลระบบ</option>
           </select>
           <button onClick={createUser} className="self-end rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-primary-foreground">เพิ่ม User</button>
         </div>
@@ -956,8 +956,8 @@ export default function AdminPanel({
               <tr className="border-b border-border">
                 <th className="py-3">ชื่อ</th>
                 <th>อีเมล</th>
-                <th>Role</th>
-                <th>Status</th>
+                <th>สิทธิ์</th>
+                <th>สถานะ</th>
                 <th className="text-right">จัดการ</th>
               </tr>
             </thead>
@@ -976,14 +976,14 @@ export default function AdminPanel({
                     <td>{user.email}</td>
                     <td>
                       <select value={user.role} onChange={e => updateUser(user.id, { role: e.target.value as AppUser["role"] })} className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-bold">
-                        <option value="user">User</option>
-                        <option value="admin">Admin</option>
+                        <option value="user">ผู้ใช้งาน</option>
+                        <option value="admin">ผู้ดูแลระบบ</option>
                       </select>
                     </td>
                     <td>
                       <select value={user.status} onChange={e => updateUser(user.id, { status: e.target.value as AppUser["status"] })} className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-bold">
-                        <option value="active">Active</option>
-                        <option value="disabled">Disabled</option>
+                        <option value="active">ใช้งานอยู่</option>
+                        <option value="disabled">ปิดใช้งาน</option>
                       </select>
                     </td>
                     <td className="text-right">

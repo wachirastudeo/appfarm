@@ -16,7 +16,7 @@ export default function DurianLogo({
 }: DurianLogoProps) {
   return (
     <Image
-      src="/durian-logo.svg"
+      src="/durian-logo.svg?v=leaf"
       alt={alt}
       width={width ?? size}
       height={height ?? size}
