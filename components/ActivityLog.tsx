@@ -1,14 +1,19 @@
 "use client"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 import OrchardIcon from "./OrchardIcon"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Droplets, CloudRain, ChevronLeft, ChevronRight, ClipboardList, Download, MoreHorizontal, Plus, Printer } from "lucide-react"
 import { Activity, ActivityType, ACTIVITY_LABELS, useAppData } from "@/lib/store"
-import { CloudRain } from "lucide-react"
-import { FieldError } from "@/components/ui/field"
-import { getLocalDateInputValue } from "@/lib/calendar"
-import { validateDate, validateText } from "@/lib/form-validation"
-import { Plus, Trash2, Sprout, Droplets, Scissors, PackageSearch, Zap, ClipboardList, MoreHorizontal, Clock, ListFilter, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download } from "lucide-react"
 import { exportOperationsToCSV } from "@/lib/report-utils"
+import { dateKeyOf, daysBetween, formatThaiDate, MONTHS_TH, parseDateKey, relativeDayLabel, toDateKey, todayKey } from "@/lib/date-utils"
+import { cn } from "@/lib/utils"
 import { PrintReportData } from "./PrintReportView"
+import ActivityFormSheet, { ActivityDefaults, ActivityDraft } from "./records/ActivityFormSheet"
+import { ACTIVITY_META, ACTIVITY_TYPES } from "./records/meta"
+import { Chip, Fab } from "./records/ui"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 type AppDataReturn = ReturnType<typeof useAppData>
 interface Props {
@@ -16,244 +21,144 @@ interface Props {
   addActivity: AppDataReturn["addActivity"]
   deleteActivity: AppDataReturn["deleteActivity"]
   updateActivity: AppDataReturn["updateActivity"]
+  addFinance?: AppDataReturn["addFinance"]
   onPrint?: (reportData: Omit<PrintReportData, "farmName" | "userName" | "plots">) => void
 }
 
-const ACTIVITY_ICONS: Record<ActivityType, React.ElementType> = {
-  rain: CloudRain,
-  fertilize: Sprout, spray: Zap, water: Droplets, prune: Scissors,
-  harvest: PackageSearch, inspect: ClipboardList, other: MoreHorizontal,
-}
-// Per-activity color theme: vivid icon chip + accent bar (light & dark)
-const ACTIVITY_THEME: Record<ActivityType, { chip: string; accent: string; icon: string }> = {
-  rain: { chip: "bg-indigo-600", accent: "bg-indigo-400", icon: "text-indigo-500" },
-  fertilize: { chip: "bg-emerald-600", accent: "bg-emerald-400", icon: "text-emerald-500" },
-  spray:     { chip: "bg-amber-600", accent: "bg-amber-400", icon: "text-amber-500" },
-  water:     { chip: "bg-sky-600", accent: "bg-sky-400", icon: "text-sky-500" },
-  prune:     { chip: "bg-orange-600", accent: "bg-orange-400", icon: "text-orange-500" },
-  harvest:   { chip: "bg-rose-600", accent: "bg-rose-400", icon: "text-rose-500" },
-  inspect:   { chip: "bg-violet-600", accent: "bg-violet-400", icon: "text-violet-500" },
-  other:     { chip: "bg-slate-600", accent: "bg-slate-400", icon: "text-slate-500" },
-}
-const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
-const DAYS_TH = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
+const MONTHS_FULL_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
+const baht = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 2 })}`
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })
-}
-
-function toInputDate(date: Date) {
-  return getLocalDateInputValue(date)
+/** Saves an activity and, when asked, mirrors its cost into the finance ledger. */
+export function saveActivityWithExpense(
+  draft: ActivityDraft,
+  addExpense: boolean,
+  addActivity: AppDataReturn["addActivity"],
+  addFinance?: AppDataReturn["addFinance"],
+) {
+  addActivity(draft)
+  if (addExpense && addFinance && draft.cost > 0) {
+    addFinance({
+      date: draft.date,
+      type: "expense",
+      category: ACTIVITY_META[draft.activityType].financeCategory,
+      amount: draft.cost,
+      description: (draft.description && draft.description !== ACTIVITY_LABELS[draft.activityType]
+        ? `${ACTIVITY_LABELS[draft.activityType]} · ${draft.description}`
+        : ACTIVITY_LABELS[draft.activityType]).slice(0, 200),
+      plotId: draft.plotId || undefined,
+    })
+  }
 }
 
-function toSafeActivityDate(value: string) {
-  if (!value) return new Date().toISOString()
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString()
-}
-
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate()
-}
-
-function getFirstDayOfMonth(year: number, month: number) {
-  return new Date(year, month, 1).getDay()
-}
-
-export default function ActivityLog({ data, addActivity, deleteActivity, updateActivity, onPrint }: Props) {
-  const [showForm, setShowForm] = useState(false)
-  const [error, setError] = useState<{ field: string; message: string } | null>(null)
-  const [saved, setSaved] = useState(false)
-  const formRef = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (showForm) {
-      setError(null)
-      setSaved(false)
-      formRef.current?.scrollIntoView({ block: "start" })
-    }
-  }, [showForm])
-  const [showExportMenu, setShowExportMenu] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [filter, setFilter] = useState<ActivityType | "all">("all")
-  const today = new Date()
-  const [timeFilter, setTimeFilter] = useState<"month" | "year" | "all">("month")
-  const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
-  const [selectedYear, setSelectedYear] = useState(today.getFullYear())
+export default function ActivityLog({ data, addActivity, deleteActivity, updateActivity, addFinance, onPrint }: Props) {
+  const now = new Date()
+  const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() })
+  const [typeFilter, setTypeFilter] = useState<ActivityType | "all">("all")
+  const [plotFilter, setPlotFilter] = useState<string>("all")
+  const [defaults, setDefaults] = useState<ActivityDefaults>()
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
-  const [isCalendarExpanded, setIsCalendarExpanded] = useState(false)
-  const [form, setForm] = useState({
-    date: getLocalDateInputValue(),
-    plotId: data.plots[0]?.id ?? "",
-    activityType: "fertilize" as ActivityType,
-    description: "",
-    cost: 0,
-  })
-  const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState<number | "all">(20)
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [filter, timeFilter, selectedMonth, selectedYear, selectedDay])
-
-  useEffect(() => {
-    if (localStorage.getItem("open_activity_form") === "1") {
-      setShowForm(true)
-      localStorage.removeItem("open_activity_form")
-    }
-  }, [])
-
-  const set = (k: string, v: unknown) => {
-    setForm(f => ({ ...f, [k]: v }))
-    if (error?.field === k) setError(null)
-  }
-
-  const handleSave = () => {
-    const description = validateText("รายละเอียด", form.description, { maxLength: 500, allowMultiline: true })
-    const date = validateDate("วันที่", form.date)
-    for (const [field, result] of [["date", date], ["description", description]] as const) {
-      if (!result.ok) {
-        setError({ field, message: result.message })
-        document.getElementById(`activity-${field}`)?.focus()
-        return
-      }
-    }
-    setError(null)
-    const activityData = {
-      ...form,
-      plotId: form.plotId || "",
-      description: description.value,
-      cost: 0,
-      date: toSafeActivityDate(form.date),
-    }
-    
-    if (editingId) {
-      updateActivity(editingId, activityData)
-      setEditingId(null)
-    } else {
-      addActivity(activityData)
-    }
-    
-    setForm({ date: getLocalDateInputValue(), plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
-    setShowForm(false)
-    const savedDate = new Date(activityData.date)
-    setSelectedYear(savedDate.getFullYear())
-    setSelectedMonth(savedDate.getMonth())
-    if (selectedDay) setSelectedDay(form.date)
-    if (filter !== "all") setFilter(form.activityType)
-    setCurrentPage(1)
-    setSaved(true)
-  }
-
-  const handleEdit = (act: Activity) => {
-    setForm({
-      date: getLocalDateInputValue(new Date(act.date)),
-      plotId: act.plotId,
-      activityType: act.activityType,
-      description: act.description,
-      cost: 0,
-    })
-    setError(null)
-    setEditingId(act.id)
-    setShowForm(true)
-  }
-
-  const handleCancel = () => {
-    setShowForm(false)
-    setEditingId(null)
-    setForm({ date: getLocalDateInputValue(), plotId: data.plots[0]?.id ?? "", activityType: "fertilize", description: "", cost: 0 })
-  }
-
-  const plotName = (id: string) => id ? data.plots.find(p => p.id === id)?.name ?? id : "ไม่ระบุแปลง"
-
-  const filtered = useMemo(() => {
-    return data.activities
-      .filter(a => filter === "all" || a.activityType === filter)
-      .filter(a => {
-        if (timeFilter === "all") return true
-        const d = new Date(a.date)
-        if (timeFilter === "month") {
-          const inMonth = d.getMonth() === selectedMonth && d.getFullYear() === selectedYear
-          return inMonth && (!selectedDay || getLocalDateInputValue(new Date(a.date)) === selectedDay)
-        }
-        return d.getFullYear() === selectedYear
-      })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  }, [data.activities, filter, timeFilter, selectedDay, selectedMonth, selectedYear])
-
-  const totalItems = filtered.length
-  const effectiveItemsPerPage = itemsPerPage === "all" ? totalItems : itemsPerPage
-  const totalPages = effectiveItemsPerPage > 0 ? Math.ceil(totalItems / effectiveItemsPerPage) : 1
-  const safeCurrentPage = Math.min(currentPage, totalPages || 1)
-  const paginatedActivities = filtered.slice(
-    (safeCurrentPage - 1) * effectiveItemsPerPage,
-    safeCurrentPage * effectiveItemsPerPage
-  )
-
-  const activityCountByDate = useMemo(() => {
-    const map: Record<string, number> = {}
-    data.activities
-      .filter(a => filter === "all" || a.activityType === filter)
-      .forEach(a => {
-        const d = new Date(a.date)
-        if (d.getMonth() !== selectedMonth || d.getFullYear() !== selectedYear) return
-        const date = getLocalDateInputValue(new Date(a.date))
-        map[date] = (map[date] ?? 0) + 1
-      })
-    return map
-  }, [data.activities, filter, selectedMonth, selectedYear])
-
-  const daysInMonth = getDaysInMonth(selectedYear, selectedMonth)
-  const firstDay = getFirstDayOfMonth(selectedYear, selectedMonth)
-  const todayDate = toInputDate(today)
-
-  const timeLabel = timeFilter === "month"
-    ? `${MONTHS_TH[selectedMonth]} ${selectedYear + 543}`
-    : timeFilter === "year"
-      ? `${selectedYear + 543}`
-      : "ทั้งหมด"
-
-  const moveMonth = (delta: number) => {
-    setSelectedDay(null)
-    setSelectedMonth(m => {
-      const next = m + delta
-      if (next < 0) {
-        setSelectedYear(y => y - 1)
-        return 11
-      }
-      if (next > 11) {
-        setSelectedYear(y => y + 1)
-        return 0
-      }
-      return next
-    })
-  }
-
-  const moveYear = (delta: number) => setSelectedYear(y => y + delta)
-  const setTimeMode = (mode: typeof timeFilter) => {
-    setTimeFilter(mode)
-    if (mode !== "month") {
-      setSelectedDay(null)
-      setIsCalendarExpanded(false)
-    }
-  }
-
+  const todayDate = todayKey()
   const week = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(today)
+    const day = new Date(now)
     day.setDate(day.getDate() - 6 + i)
-    return { key: toInputDate(day), label: DAYS_TH[day.getDay()], date: day.getDate() }
+    return { key: dateKeyOf(day), label: ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"][day.getDay()], date: day.getDate() }
   })
   const waterDays = new Set<string>()
   const rainDays = new Set<string>()
   for (const activity of data.activities) {
-    if (activity.activityType === "water") waterDays.add(toInputDate(new Date(activity.date)))
-    if (activity.activityType === "rain") rainDays.add(toInputDate(new Date(activity.date)))
+    if (activity.activityType === "water") waterDays.add(toDateKey(activity.date))
+    if (activity.activityType === "rain") rainDays.add(toDateKey(activity.date))
   }
-  const suggestions = form.activityType === "water" ? ["15 นาที", "30 นาที", "45 นาที", "60 นาที"]
-    : form.activityType === "rain" ? ["ฝนปรอย", "ฝนปานกลาง", "ฝนหนัก"] : []
+
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editing, setEditing] = useState<Activity | null>(null)
+
+  useEffect(() => {
+    if (localStorage.getItem("open_activity_form") === "1") {
+      localStorage.removeItem("open_activity_form")
+      setEditing(null)
+      setSheetOpen(true)
+    }
+  }, [])
+
+  const plotName = (id: string) => (id ? data.plots.find(p => p.id === id)?.name ?? "แปลงที่ถูกลบ" : "ทั้งสวน")
+  const treeLabel = (a: Activity) => {
+    if (!a.treeId) return null
+    const tree = data.plots.find(p => p.id === a.plotId)?.trees.find(t => t.id === a.treeId)
+    return tree ? `ต้น ${tree.treeNumber}` : null
+  }
+
+  // Records in the visible month (plot filter applied, type filter not yet — chips show counts).
+  const monthRecords = useMemo(() => data.activities.filter(a => {
+    const d = parseDateKey(toDateKey(a.date))
+    return (!selectedDay || toDateKey(a.date) === selectedDay) && d.getFullYear() === cursor.year && d.getMonth() === cursor.month && (plotFilter === "all" || a.plotId === plotFilter)
+  }), [data.activities, cursor, plotFilter, selectedDay])
+
+  const typeCounts = useMemo(() => {
+    const counts = {} as Record<ActivityType, number>
+    monthRecords.forEach(a => { counts[a.activityType] = (counts[a.activityType] ?? 0) + 1 })
+    return counts
+  }, [monthRecords])
+
+  const visible = useMemo(() => monthRecords
+    .filter(a => typeFilter === "all" || a.activityType === typeFilter)
+    .sort((a, b) => toDateKey(b.date).localeCompare(toDateKey(a.date)) || (b.createdAt ?? "").localeCompare(a.createdAt ?? "")),
+  [monthRecords, typeFilter])
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Activity[]>()
+    visible.forEach(a => {
+      const key = toDateKey(a.date)
+      map.set(key, [...(map.get(key) ?? []), a])
+    })
+    return [...map.entries()]
+  }, [visible])
+
+  const totalCost = visible.reduce((sum, a) => sum + (a.cost || 0), 0)
+  const isCurrentMonth = cursor.year === now.getFullYear() && cursor.month === now.getMonth()
+  const monthLabel = `${MONTHS_FULL_TH[cursor.month]} ${cursor.year + 543}`
+
+  const moveMonth = (delta: number) => {
+    setSelectedDay(null)
+    setCursor(c => {
+      const d = new Date(c.year, c.month + delta, 1)
+      return { year: d.getFullYear(), month: d.getMonth() }
+    })
+  }
+
+  const openNew = () => {
+    setDefaults({ dateKey: selectedDay ?? todayDate })
+    setEditing(null)
+    setSheetOpen(true)
+  }
+  const openEdit = (a: Activity) => { setEditing(a); setSheetOpen(true) }
+
+  const handleSave = (draft: ActivityDraft, { addExpense }: { addExpense: boolean }) => {
+    if (editing) {
+      updateActivity(editing.id, draft)
+      toast.success("แก้ไขบันทึกแล้ว")
+      return
+    }
+    saveActivityWithExpense(draft, addExpense, addActivity, addFinance)
+    // Jump to the month of the new record so it is visible.
+    const d = parseDateKey(toDateKey(draft.date))
+    if (selectedDay) setSelectedDay(toDateKey(draft.date))
+    if (typeFilter !== "all") setTypeFilter(draft.activityType)
+    setCursor({ year: d.getFullYear(), month: d.getMonth() })
+    toast.success(`บันทึก${ACTIVITY_LABELS[draft.activityType]}แล้ว`, {
+      description: addExpense ? `ลงรายจ่าย ${baht(draft.cost)} ในการเงินแล้ว` : undefined,
+    })
+  }
+
+  const handleDelete = (a: Activity) => {
+    deleteActivity(a.id)
+    toast("ลบบันทึกแล้ว", {
+      action: { label: "เลิกทำ", onClick: () => addActivity({ date: a.date, plotId: a.plotId, treeId: a.treeId, activityType: a.activityType, description: a.description, cost: a.cost }) },
+    })
+  }
 
   return (
-    <div className="space-y-4">
-      {!showForm && (
+    <div className="space-y-4 pb-20 lg:pb-0">
         <section className="rounded-3xl bg-gradient-to-br from-[#094836] to-[#10394b] p-4 text-white shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="orchard-title">น้ำและฝนในสวน</h2>
@@ -265,11 +170,10 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
                 aria-label={`${day.key} ${waterDays.has(day.key) ? "รดน้ำ" : ""} ${rainDays.has(day.key) ? "ฝนตก" : ""}`}
                 onClick={() => {
                   const date = new Date(day.key + "T12:00:00")
-                  setTimeMode("month")
-                  setSelectedYear(date.getFullYear())
-                  setSelectedMonth(date.getMonth())
+                  setCursor({ year: date.getFullYear(), month: date.getMonth() })
                   setSelectedDay(selectedDay === day.key ? null : day.key)
-                  setFilter("all")
+                  setTypeFilter("all")
+                  setPlotFilter("all")
                 }}
                 className={`flex min-w-0 flex-col items-center rounded-xl py-2 hover:bg-white/20 ${selectedDay === day.key ? "bg-white/20 ring-2 ring-white" : day.key === todayDate ? "bg-white/15 ring-1 ring-emerald-300" : "bg-white/5"}`}>
                 <span className="text-xs text-emerald-100">{day.key === todayDate ? "วันนี้" : day.label}</span>
@@ -286,8 +190,9 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
               const days = type === "water" ? waterDays : rainDays
               return (
                 <button key={type} onClick={() => {
-                  setForm({ date: selectedDay ?? todayDate, plotId: "", activityType: type, description: "", cost: 0 })
-                  setShowForm(true)
+                  setDefaults({ dateKey: selectedDay ?? todayDate, plotId: plotFilter === "all" ? "" : plotFilter, activityType: type })
+                  setEditing(null)
+                  setSheetOpen(true)
                 }} className="flex min-w-0 items-center justify-between gap-1 rounded-2xl bg-white p-3 text-left text-slate-900 transition hover:bg-emerald-50 sm:p-4">
                   <span>
                     <span className="flex flex-wrap items-center gap-1 font-bold"><OrchardIcon name={type} size={30} />{ACTIVITY_LABELS[type]}</span>
@@ -299,349 +204,162 @@ export default function ActivityLog({ data, addActivity, deleteActivity, updateA
             })}
           </div>
         </section>
-      )}
-      <div className="space-y-2 lg:flex lg:items-center lg:justify-between lg:space-y-0">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="orchard-section-title text-foreground">บันทึกสวน</h2>
-          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="flex min-h-12 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:hidden">
-            <Plus size={16} />{showForm ? "ยกเลิก" : "บันทึก"}
-          </button>
-        </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-[#B9DCC8] bg-white p-1.5 shadow-[0_10px_24px_rgba(20,107,62,0.08)] scrollbar-hide sm:gap-2 sm:p-2">
-            <select
-              aria-label="ช่วงเวลาบันทึกสวน"
-              value={timeFilter}
-              onChange={e => setTimeMode(e.target.value as typeof timeFilter)}
-              className="h-10 shrink-0 rounded-xl border border-[#B9DCC8] bg-[#F7FAF8] px-3 text-sm font-black text-[#146B3E] outline-none sm:hidden"
-            >
-              <option value="month">เดือน</option>
-              <option value="year">ปี</option>
-              <option value="all">ทั้งหมด</option>
-            </select>
-            <div className="hidden shrink-0 rounded-xl border border-[#B9DCC8] bg-[#F7FAF8] p-1 sm:flex">
-              <button onClick={() => setTimeMode("month")} className={`rounded-lg px-2.5 py-1.5 text-sm font-black transition-all sm:px-3 ${timeFilter === "month" ? "bg-primary text-primary-foreground shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "text-[#146B3E] hover:bg-white"}`}>
-                เดือน
-              </button>
-              <button onClick={() => setTimeMode("year")} className={`rounded-lg px-2.5 py-1.5 text-sm font-black transition-all sm:px-3 ${timeFilter === "year" ? "bg-primary text-primary-foreground shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "text-[#146B3E] hover:bg-white"}`}>
-                ปี
-              </button>
-              <button onClick={() => setTimeMode("all")} className={`rounded-lg px-2.5 py-1.5 text-sm font-black transition-all sm:px-3 ${timeFilter === "all" ? "bg-primary text-primary-foreground shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "text-[#146B3E] hover:bg-white"}`}>
-                ทั้งหมด
-              </button>
-            </div>
-
-            <div className="flex min-h-10 shrink-0 items-center justify-between gap-0.5 rounded-xl bg-[#E7F3EC] px-0.5 text-[#146B3E] sm:min-w-44 sm:gap-1 sm:px-1">
-              {timeFilter === "all" ? (
-                <div className="flex w-full min-w-40 items-center justify-center gap-1.5 px-3 py-2 text-sm font-extrabold text-foreground sm:min-w-44">
-                  <ListFilter size={15} className="text-[#146B3E]" />
-                  ทั้งหมด
-                </div>
-              ) : (
-                <>
-                <button
-                  aria-label={timeFilter === "month" ? "เดือนก่อน" : "ปีก่อน"}
-                  onClick={() => timeFilter === "month" ? moveMonth(-1) : moveYear(-1)}
-                  className="rounded-xl p-2 transition-all hover:bg-white hover:text-primary"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                {timeFilter === "month" ? (
-                  <button
-                    aria-expanded={isCalendarExpanded}
-                    onClick={() => setIsCalendarExpanded(v => !v)}
-                    className="flex min-w-20 items-center justify-center gap-1 rounded-xl px-1 py-2 text-sm font-extrabold text-foreground transition-all hover:bg-white sm:min-w-24 sm:px-2"
-                  >
-                    {timeLabel}
-                    {isCalendarExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  </button>
-                ) : (
-                  <span className="min-w-16 text-center text-sm font-extrabold text-foreground sm:min-w-20">{timeLabel}</span>
-                )}
-                <button
-                  aria-label={timeFilter === "month" ? "เดือนถัดไป" : "ปีถัดไป"}
-                  onClick={() => timeFilter === "month" ? moveMonth(1) : moveYear(1)}
-                  className="rounded-xl p-2 transition-all hover:bg-white hover:text-primary"
-                >
-                  <ChevronRight size={18} />
-                </button>
-                </>
-              )}
-            </div>
-
-            <span className="shrink-0 rounded-xl bg-[#E7F3EC] px-2 py-2 text-center text-xs font-bold text-[#527060]">{filtered.length} รายการ</span>
-          </div>
-
-          <div className="relative">
-            <button 
-              onClick={() => setShowExportMenu(v => !v)}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#B9DCC8] bg-white hover:bg-[#E7F3EC] active:scale-95 transition-all px-3 text-sm font-black text-[#146B3E] shadow-sm"
-              title="ส่งออกรายงาน"
-            >
-              <Download size={16} /> <span className="hidden sm:inline">ส่งออก</span>
-            </button>
-            {showExportMenu && (
-              <div className="absolute right-0 mt-2 w-48 rounded-xl bg-white p-1.5 shadow-xl border border-[#B9DCC8] z-50 text-gray-800 animate-slide-up">
-                <button
-                  onClick={() => {
-                    exportOperationsToCSV([], filtered, (id) => id ? (data.plots.find(p => p.id === id)?.name ?? id) : "ไม่ระบุ")
-                    setShowExportMenu(false)
-                  }}
-                  className="w-full text-left rounded-lg px-3 py-2 text-xs font-black hover:bg-[#E7F3EC] hover:text-[#146B3E] transition-all flex items-center gap-2"
-                >
-                  📊 ส่งออก Excel (CSV)
-                </button>
-                <button
-                  onClick={() => {
-                    onPrint?.({
-                      type: "operations",
-                      title: `รายงานสรุปกิจกรรมสวน (${timeLabel})`,
-                      dateRange: timeLabel,
-                      activities: filtered,
-                      tasks: []
-                    })
-                    setShowExportMenu(false)
-                  }}
-                  className="w-full text-left rounded-lg px-3 py-2 text-xs font-black hover:bg-[#E7F3EC] hover:text-[#146B3E] transition-all flex items-center gap-2"
-                >
-                  🖨️ พิมพ์รายงาน (PDF)
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button onClick={() => { if(showForm) handleCancel(); else setShowForm(true); }} className="hidden min-h-12 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-base font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-colors hover:bg-[#0F5A34] sm:flex">
-            <Plus size={16} />{showForm ? "ยกเลิก" : "บันทึก"}
-          </button>
-        </div>
-      </div>
-
-      {timeFilter === "month" && isCalendarExpanded && (
-        <div className="rounded-2xl border border-[#B9DCC8] bg-white p-4 shadow-[0_10px_24px_rgba(20,107,62,0.08)]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-base font-extrabold text-foreground">{MONTHS_TH[selectedMonth]} {selectedYear + 543}</span>
-            <button
-              onClick={() => setSelectedDay(null)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-black transition-all ${selectedDay ? "border-[#B9DCC8] bg-[#F7FAF8] text-[#146B3E] hover:bg-[#E7F3EC]" : "border-primary bg-primary text-primary-foreground"}`}
-            >
-              ทั้งเดือน
-            </button>
-          </div>
-          <div className="mb-1 grid grid-cols-7 gap-1">
-            {DAYS_TH.map(d => <div key={d} className="py-1 text-center text-xs font-black text-[#527060]">{d}</div>)}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: firstDay }).map((_, i) => <div key={`empty-${i}`} />)}
-            {Array.from({ length: daysInMonth }).map((_, i) => {
-              const day = i + 1
-              const date = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-              const activityCount = activityCountByDate[date] ?? 0
-              const isSelected = selectedDay === date
-              const isToday = todayDate === date
-              return (
-                <button
-                  key={day}
-                  onClick={() => setSelectedDay(isSelected ? null : date)}
-                  className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-sm font-semibold transition-all ${isSelected ? "bg-primary text-primary-foreground shadow-md" : isToday ? "bg-primary/10 font-bold text-primary ring-1 ring-primary" : activityCount ? "bg-[#E7F3EC] text-foreground hover:bg-[#D8EEE2]" : "text-[#527060] hover:bg-[#E7F3EC] hover:text-foreground"}`}
-                >
-                  {day}
-                  {activityCount > 0 && (
-                    <span className={`absolute bottom-1 min-w-3 rounded-full px-1 text-[9px] font-black leading-3 ${isSelected ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground"}`}>
-                      {activityCount}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      <p role="status" className={saved ? "text-sm font-bold text-primary" : "sr-only"}>{saved ? "บันทึกกิจกรรมเรียบร้อยแล้ว" : ""}</p>
-      {showForm && (
-        <form ref={formRef} noValidate onSubmit={e => { e.preventDefault(); handleSave() }} className="orchard-form scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4 shadow-sm">
-          <div>
-            <h3 className="font-bold text-foreground text-base">{editingId ? "แก้ไขบันทึกสวน" : "บันทึกสวนใหม่"}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">แตะเลือกกิจกรรม แล้วเลือกวันที่และแปลงที่ทำงาน</p>
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="font-bold">ประเภทกิจกรรม</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(Object.keys(ACTIVITY_LABELS) as ActivityType[]).map(t => {
-                const Icon = ACTIVITY_ICONS[t]
-                return <button key={t} type="button" aria-pressed={form.activityType === t} onClick={() => set("activityType", t)} className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-bold ${form.activityType === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}><Icon size={20} aria-hidden="true" className="shrink-0" />{ACTIVITY_LABELS[t]}</button>
-              })}
-            </div>
-          </fieldset>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="activity-date" className="block font-bold">วันที่ *</label>
-              <input id="activity-date" required type="date" value={form.date} onChange={e => set("date", e.target.value)} onInput={e => set("date", e.currentTarget.value)} aria-invalid={error?.field === "date"} aria-describedby={error?.field === "date" ? "activity-date-error" : undefined} className="rounded-xl border px-4 py-3 font-bold" />
-              {error?.field === "date" && <FieldError id="activity-date-error">{error.message}</FieldError>}
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="activity-plotId" className="block font-bold">แปลง (ไม่บังคับ)</label>
-              <select id="activity-plotId" value={form.plotId} onChange={e => set("plotId", e.target.value)} className="rounded-xl border px-4 py-3 font-bold">
-                <option value="">ไม่ระบุแปลง</option>
-                {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="activity-description" className="block font-bold">รายละเอียด (ไม่บังคับ)</label>
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {suggestions.map(value => (
-                  <button type="button" key={value} className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-bold hover:border-primary"
-                    onClick={() => set("description", suggestions.includes(form.description) || !form.description.trim() ? value : `${form.description.trim()} ${value}`.slice(0, 500))}>
-                    {value}
-                  </button>
-                ))}
-              </div>
-            )}
-            <textarea id="activity-description" maxLength={500} value={form.description} onChange={e => set("description", e.target.value)} rows={3} aria-invalid={error?.field === "description"} aria-describedby={error?.field === "description" ? "activity-description-error" : undefined} className="resize-y rounded-xl border px-4 py-3" placeholder={form.activityType === "rain" ? "เช่น ฝนตกช่วงบ่าย 12 มม." : form.activityType === "water" ? "เช่น เปิดสปริงเกลอร์ 30 นาที" : "เช่น ชื่อปุ๋ย ปริมาณที่ใช้ หรือสิ่งที่พบในสวน"} />
-            {error?.field === "description" && <FieldError id="activity-description-error">{error.message}</FieldError>}
-          </div>
-          <div className="orchard-form-actions">
-            <button type="button" onClick={handleCancel} className="rounded-xl border border-border bg-background px-3 font-bold text-foreground">ยกเลิก</button>
-            <button type="submit" className="rounded-xl bg-primary px-3 font-bold text-primary-foreground active:scale-[0.98]">{editingId ? "บันทึกการแก้ไข" : "บันทึกกิจกรรม"}</button>
-          </div>
-        </form>
-      )}
-
-      <div className="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap [&>button]:shrink-0 [&>button]:min-h-10">
-        <button onClick={() => setFilter("all")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black border transition-all ${filter === "all" ? "bg-primary text-primary-foreground border-primary shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "border-[#B9DCC8] bg-white text-[#146B3E] hover:border-primary/50"}`}>
-          <ListFilter size={14} /> ทั้งหมด
+      {/* Month summary + actions */}
+      <section className="flex items-center gap-1 rounded-2xl border border-border bg-card p-2 shadow-sm">
+        <button type="button" onClick={() => moveMonth(-1)} aria-label="เดือนก่อน" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-muted">
+          <ChevronLeft size={20} />
         </button>
-        {(Object.keys(ACTIVITY_LABELS) as ActivityType[]).map(t => {
-          const Icon = ACTIVITY_ICONS[t]
-          const isActive = filter === t
-          return (
-            <button key={t} onClick={() => setFilter(t)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black border transition-all ${isActive ? "bg-primary text-primary-foreground border-primary shadow-[0_8px_18px_rgba(20,107,62,0.18)]" : "border-[#B9DCC8] dark:border-[#31533D] bg-white dark:bg-[#14291E] text-[#146B3E] dark:text-[#72C08A] hover:border-primary/50"}`}>
-              <Icon size={14} className={isActive ? "" : ACTIVITY_THEME[t].icon} /> {ACTIVITY_LABELS[t]}
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-base font-black text-foreground"><span className="min-[400px]:hidden">{MONTHS_TH[cursor.month]} {cursor.year + 543}</span><span className="hidden min-[400px]:inline">{monthLabel}</span></p>
+          <p className="truncate text-sm text-muted-foreground">
+            {visible.length} ครั้ง{totalCost > 0 && <> · <span className="font-bold text-foreground">{baht(totalCost)}</span></>}
+          </p>
+          {!isCurrentMonth && (
+            <button type="button" onClick={() => { setSelectedDay(null); setCursor({ year: now.getFullYear(), month: now.getMonth() }) }} className="text-xs font-bold text-primary">
+              กลับไปเดือนนี้
             </button>
-          )
-        })}
-      </div>
-
-      {/* Activity List */}
-      <div className="space-y-2">
-        {filtered.length === 0 ? (
-          <div className="bg-white dark:bg-[#14291E] rounded-2xl p-8 text-center border border-dashed border-[#B9DCC8] dark:border-[#31533D]">
-            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E7F3EC] dark:bg-[#1D3A29] text-primary dark:text-[#72C08A]">
-              <ClipboardList size={32} />
-            </div>
-            <p className="text-foreground font-bold">ยังไม่มีบันทึกสวนในรายการนี้</p>
-            <p className="text-sm text-[#527060] dark:text-[#9CC4AC] mt-1">เริ่มบันทึกกิจกรรม เช่น ใส่ปุ๋ย รดน้ำ พ่นยา เพื่อติดตามการดูแลสวน</p>
-            {!showForm && (
-              <button onClick={() => setShowForm(true)} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-primary-foreground shadow-[0_10px_24px_rgba(20,107,62,0.16)] transition-all hover:bg-[#0F5A34] active:scale-95">
-                <Plus size={16} /> เพิ่มบันทึกแรก
+          )}
+        </div>
+        <button type="button" onClick={() => moveMonth(1)} aria-label="เดือนถัดไป" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground/70 hover:bg-muted">
+          <ChevronRight size={20} />
+        </button>
+        <div className="flex shrink-0 items-center gap-2 border-l border-border pl-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="ตัวเลือกเพิ่มเติม" className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground/70 hover:bg-muted">
+                <MoreHorizontal size={20} />
               </button>
-            )}
-          </div>
-        ) : paginatedActivities.map(a => {
-          const Icon = ACTIVITY_ICONS[a.activityType]
-          const theme = ACTIVITY_THEME[a.activityType]
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                disabled={visible.length === 0}
+                onSelect={() => exportOperationsToCSV([], visible, id => plotName(id ?? ""))}
+                className="gap-2 py-2.5 font-semibold"
+              >
+                <Download size={16} /> ส่งออก Excel (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={visible.length === 0}
+                onSelect={() => onPrint?.({ type: "operations", title: `รายงานบันทึกสวน (${monthLabel})`, dateRange: monthLabel, activities: visible, tasks: [] })}
+                className="gap-2 py-2.5 font-semibold"
+              >
+                <Printer size={16} /> พิมพ์รายงาน (PDF)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button
+            type="button"
+            onClick={openNew}
+            className="hidden h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-black text-primary-foreground shadow-sm hover:bg-primary/90 lg:inline-flex"
+          >
+            <Plus size={18} /> บันทึกงาน
+          </button>
+        </div>
+      </section>
+
+      {/* Filters */}
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-hide">
+        {data.plots.length > 1 && (
+          <select
+            value={plotFilter}
+            onChange={e => setPlotFilter(e.target.value)}
+            aria-label="กรองตามแปลง"
+            className="min-h-10 shrink-0 rounded-full border border-border bg-card px-3.5 text-sm font-bold text-foreground"
+          >
+            <option value="all">ทุกแปลง</option>
+            {data.plots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
+        <Chip active={typeFilter === "all"} onClick={() => setTypeFilter("all")}>ทั้งหมด</Chip>
+        {ACTIVITY_TYPES.filter(t => typeCounts[t] || typeFilter === t).map(t => {
+          const Icon = ACTIVITY_META[t].icon
           return (
-            <div key={a.id} className="relative flex items-start gap-3.5 overflow-hidden rounded-2xl border border-[#B9DCC8] dark:border-[#31533D] bg-white dark:bg-[#14291E] p-4 pl-5 shadow-[0_10px_24px_rgba(20,107,62,0.08)] transition-all group hover:border-primary/50 hover:-translate-y-0.5 transform-gpu">
-              {/* color accent bar */}
-              <span className={`absolute left-0 top-0 h-full w-1.5 ${theme.accent}`} />
-              <div className={`orchard-icon size-11 ${theme.chip}`}>
-                <Icon size={20} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="text-base font-bold text-foreground">{ACTIVITY_LABELS[a.activityType]}</span>
-                  <span className="text-xs font-bold text-primary dark:text-[#72C08A] bg-[#E7F3EC] dark:bg-[#1D3A29] px-2 py-0.5 rounded-full">{plotName(a.plotId)}</span>
-                </div>
-                {a.description && <p className="text-sm text-[#527060] dark:text-[#9CC4AC] leading-relaxed mb-2 whitespace-pre-wrap break-words">{a.description}</p>}
-                <span className="text-xs font-medium text-[#527060] dark:text-[#9CC4AC] flex items-center gap-1">
-                  <Clock size={12} /> {formatDate(a.date)}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1 shrink-0">
-                <button aria-label="แก้ไข" onClick={() => handleEdit(a)} className="p-2 text-[#527060] dark:text-[#9CC4AC] hover:text-primary hover:bg-primary/10 rounded-xl transition-all">
-                  <ClipboardList size={18} />
-                </button>
-                <button aria-label="ลบ" onClick={() => deleteActivity(a.id)} className="p-2 text-[#527060] dark:text-[#9CC4AC] hover:text-destructive hover:bg-destructive/10 rounded-xl transition-all">
-                  <Trash2 size={18} />
-                </button>
-              </div>
-            </div>
+            <Chip key={t} active={typeFilter === t} onClick={() => setTypeFilter(typeFilter === t ? "all" : t)}>
+              <Icon size={15} /> {ACTIVITY_LABELS[t]}
+              <span className={cn("rounded-full px-1.5 text-xs", typeFilter === t ? "bg-white/20" : "bg-muted")}>{typeCounts[t] ?? 0}</span>
+            </Chip>
           )
         })}
       </div>
 
-      {/* ── Pagination Controls ── */}
-      {totalItems > 20 && (
-        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#E7F3EC]/20 dark:bg-[#1D3A29]/10 rounded-2xl p-4 border border-[#B9DCC8]/30 dark:border-[#31533D]/25">
-          <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-            <span>แสดง</span>
-            <span className="text-foreground font-black">
-              {Math.min(totalItems, (safeCurrentPage - 1) * effectiveItemsPerPage + 1)}-{Math.min(totalItems, safeCurrentPage * effectiveItemsPerPage)}
-            </span>
-            <span>จาก</span>
-            <span className="text-foreground font-black">{totalItems} รายการ</span>
-
-            <span className="mx-2 text-muted-foreground/35">|</span>
-
-            <span>ต่อหน้า:</span>
-            <select
-              value={itemsPerPage}
-              onChange={e => {
-                const val = e.target.value
-                setItemsPerPage(val === "all" ? "all" : Number(val))
-                setCurrentPage(1)
-              }}
-              className="bg-white dark:bg-[#0B140F] border border-[#B9DCC8]/40 dark:border-[#31533D]/30 rounded-lg px-2 py-1 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-[#146B3E]/30"
-            >
-              <option value={20}>20</option>
-              <option value={40}>40</option>
-              <option value={80}>80</option>
-              <option value="all">ทั้งหมด</option>
-            </select>
+      {/* Day-grouped timeline */}
+      {groups.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-muted text-primary">
+            <ClipboardList size={26} />
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={safeCurrentPage === 1}
-              className="p-2 bg-white dark:bg-[#0B140F] border border-[#B9DCC8]/40 dark:border-[#31533D]/30 rounded-xl text-muted-foreground hover:text-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29] disabled:opacity-40 disabled:hover:bg-transparent transition-all"
-            >
-              <ChevronLeft size={14} />
-            </button>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - safeCurrentPage) <= 1)
-              .map((p, idx, arr) => {
-                const showEllipsisBefore = idx > 0 && p - arr[idx - 1] > 1
-                return (
-                  <div key={p} className="flex items-center gap-1">
-                    {showEllipsisBefore && <span className="text-xs text-muted-foreground/50 px-1">...</span>}
-                    <button
-                      onClick={() => setCurrentPage(p)}
-                      className={`w-8 h-8 rounded-xl text-xs font-black transition-all ${
-                        p === safeCurrentPage
-                          ? "bg-[#146B3E] text-white dark:bg-[#72C08A] dark:text-[#0B1B12]"
-                          : "bg-white dark:bg-[#0B140F] border border-[#B9DCC8]/40 dark:border-[#31533D]/30 text-muted-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29]"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  </div>
-                )
-              })}
-
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={safeCurrentPage === totalPages}
-              className="p-2 bg-white dark:bg-[#0B140F] border border-[#B9DCC8]/40 dark:border-[#31533D]/30 rounded-xl text-muted-foreground hover:text-foreground hover:bg-[#E7F3EC] dark:hover:bg-[#1D3A29] disabled:opacity-40 disabled:hover:bg-transparent transition-all"
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
+          <p className="font-bold text-foreground">{monthRecords.length ? "ไม่มีบันทึกประเภทนี้" : `ยังไม่มีบันทึกใน${MONTHS_TH[cursor.month]}`}</p>
+          <p className="mt-1 text-sm text-muted-foreground">ใส่ปุ๋ย พ่นยา ให้น้ำ — จดไว้ทุกครั้ง จะได้รู้ต้นทุนและดูย้อนหลังได้</p>
+          <button type="button" onClick={openNew} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">
+            <Plus size={16} /> บันทึกงานแรก
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {groups.map(([key, items]) => {
+            const dayCost = items.reduce((s, a) => s + (a.cost || 0), 0)
+            const isFuture = daysBetween(todayKey(), key) > 0
+            return (
+              <section key={key}>
+                <div className="mb-2 flex items-baseline justify-between px-1">
+                  <h3 className="text-sm font-black text-foreground">
+                    {relativeDayLabel(key)}
+                    {["วันนี้", "เมื่อวาน", "พรุ่งนี้"].includes(relativeDayLabel(key)) && (
+                      <span className="ml-1.5 font-semibold text-muted-foreground">{formatThaiDate(key, { weekday: true })}</span>
+                    )}
+                    {isFuture && <span className="ml-1.5 text-xs font-bold text-amber-600">(วันข้างหน้า)</span>}
+                  </h3>
+                  {dayCost > 0 && <span className="text-xs font-bold text-muted-foreground">{baht(dayCost)}</span>}
+                </div>
+                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                  {items.map(a => {
+                    const meta = ACTIVITY_META[a.activityType]
+                    const Icon = meta.icon
+                    const tree = treeLabel(a)
+                    return (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(a)}
+                          className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-muted/60 active:bg-muted"
+                        >
+                          <span className={cn("mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full", meta.chip)}>
+                            <Icon size={19} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="font-bold text-foreground">{ACTIVITY_LABELS[a.activityType]}</span>
+                              {a.cost > 0 && <span className="shrink-0 text-sm font-bold text-foreground">{baht(a.cost)}</span>}
+                            </span>
+                            <span className="block text-sm text-muted-foreground">
+                              {plotName(a.plotId)}{tree && ` · ${tree}`}
+                            </span>
+                            {a.description && (
+                              <span className="mt-1 line-clamp-2 block whitespace-pre-wrap break-words text-sm text-foreground/80">{a.description}</span>
+                            )}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })}
         </div>
       )}
+
+      <Fab onClick={openNew} label="บันทึกงาน" icon={<Plus size={20} strokeWidth={2.75} />} />
+
+      <ActivityFormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        plots={data.plots}
+        activity={editing}
+        defaults={{ plotId: plotFilter === "all" ? undefined : plotFilter, ...defaults }}
+        onSave={handleSave}
+        onDelete={handleDelete}
+      />
     </div>
   )
 }

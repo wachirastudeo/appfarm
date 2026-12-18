@@ -1,6 +1,7 @@
 "use client"
 
 import { Task } from "@/lib/store"
+import { toDateKey } from "@/lib/date-utils"
 
 const APP_NAME = "Durian Flow"
 
@@ -27,7 +28,7 @@ export function getTaskScheduleDates(date: string, repeat?: { everyDays: number;
 }
 
 function datePart(value: string) {
-  return value.includes("T") ? getLocalDateInputValue(new Date(value)) : value
+  return toDateKey(value)
 }
 
 function compactDate(value: string) {

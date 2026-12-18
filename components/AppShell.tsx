@@ -11,10 +11,8 @@ import { getModeStorageKey, isCloudflareMode } from "@/lib/runtime-config"
 import { getCloudflareSession, signOutCloudflare } from "@/lib/cloudflare/client"
 import { SHOW_RECOMMENDED_PRODUCTS } from "@/lib/feature-flags"
 import { CalendarDays, Coins, BookOpen, Leaf, User, AlertTriangle, ShieldCheck, ArrowRight, ExternalLink, ChevronLeft, ChevronRight, Mail, Phone, ClipboardCheck, MapPinned, Sparkles, CloudRain, Droplets, Sprout, Sun, Wind, MessageSquare, MessageCircle, Coffee, Check, Smartphone, Download, MoreHorizontal } from "lucide-react"
-import DurianIcon from "./DurianIcon"
 import DurianLogo from "./DurianLogo"
 import UserAvatarImage from "./UserAvatarImage"
-import { Skeleton } from "./ui/skeleton"
 import AnimatedBackground from "./AnimatedBackground"
 import { resolveOAuthProfileFromAuthUser } from "@/lib/oauth-profile"
 import Settings from "./Settings"
@@ -205,42 +203,9 @@ const GUEST_HERO_IMAGES = [
 
 function ContentSkeleton() {
   return (
-    <div className="space-y-4" role="status" aria-label="กำลังโหลดข้อมูล">
-      <div className="relative overflow-hidden rounded-2xl border border-[#B9DCC8]/70 bg-gradient-to-br from-white via-[#F4F9F6] to-[#DFF0E6] p-5 shadow-sm dark:border-[#31533D]/80 dark:from-[#14291E] dark:via-[#102619] dark:to-[#1D3A29]">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#146B3E] via-[#F4B942] to-[#72C08A]" />
-        <div className="absolute -right-14 -top-16 h-40 w-40 rounded-full bg-[#72C08A]/20 blur-3xl" />
-        <div className="relative flex min-h-44 flex-col justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#146B3E] text-white shadow-lg shadow-[#146B3E]/20 dark:bg-[#72C08A] dark:text-[#0B1B12]">
-              <DurianIcon size={28} />
-            </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-36 rounded-full bg-[#B9DCC8]/80 dark:bg-[#31533D]" />
-              <Skeleton className="h-3 w-56 max-w-full rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            {[1, 2, 3].map(item => (
-              <div key={item} className="rounded-xl border border-[#CFE3D5]/80 bg-white/75 p-3 dark:border-[#31533D]/70 dark:bg-[#14291E]/70">
-                <Skeleton className="mb-3 h-8 w-8 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-                <Skeleton className="h-3 w-full rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-              </div>
-            ))}
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[#DDEBE1] dark:bg-[#1D3A29]">
-            <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#146B3E] via-[#F4B942] to-[#72C08A] animate-pulse" />
-          </div>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[1, 2, 3, 4].map(item => (
-          <div key={item} className="rounded-xl border border-[#CFE3D5]/70 bg-white/70 p-4 dark:border-[#31533D]/70 dark:bg-[#14291E]/65">
-            <Skeleton className="mb-4 h-8 w-8 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-            <Skeleton className="mb-2 h-3 w-20 rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-            <Skeleton className="h-5 w-14 rounded-full bg-[#B9DCC8]/80 dark:bg-[#31533D]" />
-          </div>
-        ))}
-      </div>
+    <div role="status" className="grid min-h-48 place-items-center">
+      <span className="size-6 rounded-full border-2 border-primary/20 border-t-primary motion-safe:animate-spin" />
+      <span className="sr-only">กำลังโหลด</span>
     </div>
   )
 }
@@ -325,66 +290,8 @@ function AppFooter({ onContactClick }: { onContactClick: () => void }) {
 
 function AppShellSkeleton() {
   return (
-    <div className="min-h-screen bg-background flex flex-col" role="status" aria-label="กำลังเตรียมแอป">
-      <header className="relative z-20 bg-card px-3 sm:px-4 md:px-8 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-border shadow-sm">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#146B3E] text-white shadow-sm dark:bg-[#72C08A] dark:text-[#0B1B12]">
-            <DurianIcon size={23} />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-32 rounded-full bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-            <Skeleton className="h-3 w-20 rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-9 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-          <Skeleton className="h-9 w-9 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-        </div>
-      </header>
-      <div className="flex flex-1 overflow-hidden">
-        <aside className="hidden lg:flex w-56 shrink-0 flex-col gap-2 border-r border-border bg-card p-3">
-          <Skeleton className="mb-2 h-4 w-24 rounded-full bg-white/20" />
-          {[1, 2, 3, 4, 5].map(item => (
-            <Skeleton key={item} className="h-14 rounded-xl bg-white/18" />
-          ))}
-        </aside>
-        <main className="flex-1 overflow-hidden p-3 sm:p-4 md:p-8">
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="absolute inset-x-0 top-0 h-1 bg-primary" />
-            <div className="relative flex h-60 flex-col justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-                  <Leaf size={27} />
-                </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-5 w-44 rounded-full bg-[#B9DCC8]/80 dark:bg-[#31533D]" />
-                  <Skeleton className="h-3 w-64 max-w-full rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {[1, 2, 3].map(item => (
-                  <div key={item} className="rounded-xl border border-[#CFE3D5]/80 bg-white/75 p-3 dark:border-[#31533D]/70 dark:bg-[#14291E]/70">
-                    <Skeleton className="mb-3 h-8 w-8 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-                    <Skeleton className="h-3 w-full rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-                  </div>
-                ))}
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[#DDEBE1] dark:bg-[#1D3A29]">
-                <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#146B3E] via-[#F4B942] to-[#72C08A] animate-pulse" />
-              </div>
-            </div>
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[1, 2, 3, 4].map(item => (
-              <div key={item} className="rounded-xl border border-[#CFE3D5]/70 bg-white/70 p-4 dark:border-[#31533D]/70 dark:bg-[#14291E]/65">
-                <Skeleton className="mb-4 h-8 w-8 rounded-xl bg-[#E7F3EC] dark:bg-[#1D3A29]" />
-                <Skeleton className="mb-2 h-3 w-20 rounded-full bg-[#DDEBE1] dark:bg-[#274936]" />
-                <Skeleton className="h-5 w-14 rounded-full bg-[#B9DCC8]/80 dark:bg-[#31533D]" />
-              </div>
-            ))}
-          </div>
-        </main>
-      </div>
+    <div role="status" className="grid min-h-dvh place-items-center bg-background">
+      <DurianLogo size={56} priority className="rounded-2xl" alt="กำลังโหลด Durian Flow" />
     </div>
   )
 }
@@ -1364,7 +1271,10 @@ export default function AppShell() {
   // Google Analytics Injection
   useEffect(() => {
     if (typeof window === "undefined") return
-    const trackingId = store.data.siteSettings?.googleAnalytics
+    const storedTrackingId: unknown = store.data.siteSettings?.googleAnalytics
+    const rawTrackingId = typeof storedTrackingId === "string" ? storedTrackingId.trim() : ""
+    // Only allow real GA IDs; the value is interpolated into an inline script.
+    const trackingId = /^(G-[A-Z0-9]{4,20}|UA-\d{4,12}-\d{1,4})$/i.test(rawTrackingId) ? rawTrackingId : ""
     const scriptId = 'google-analytics-script'
     const configId = 'google-analytics-config'
 
@@ -1503,6 +1413,7 @@ export default function AppShell() {
             deleteTree={store.deleteTree}
             bulkUpdateTrees={store.bulkUpdateTrees}
             addActivity={store.addActivity}
+            addFinance={store.addFinance}
             addBatch={store.addBatch}
             addBatchStage={store.addBatchStage}
             updateBatch={store.updateBatch}
@@ -1515,6 +1426,7 @@ export default function AppShell() {
           data={store.data}
           addTask={store.addTask} updateTask={store.updateTask} deleteTask={store.deleteTask}
           addActivity={store.addActivity} deleteActivity={store.deleteActivity} updateActivity={store.updateActivity}
+          addFinance={store.addFinance}
           onNavigate={setActiveTab}
           onPrint={handlePrint}
         />
@@ -1536,7 +1448,7 @@ export default function AppShell() {
             products={store.data.products}
             siteSettings={store.data.siteSettings}
             currentUser={user}
-            addUser={store.addUser}
+            addUser={store.adminCreateUser}
             updateUser={store.updateUser}
             deleteUser={store.deleteUser}
             addArticle={store.addArticle}

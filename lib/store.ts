@@ -4,7 +4,7 @@ import { createExcerpt, createGeoSummary, createSlug, uniqueKeywords } from "./s
 import { appRuntimeConfig, getModeStorageKey, isCloudflareMode } from "./runtime-config"
 import {
   authenticateCloudflare, registerCloudflare, loadCloudflareData, saveCloudflareData,
-  updateCloudflareProfile, saveCloudflareContent, deleteCloudflareContent, cloudflareRequest,
+  updateCloudflareProfile, saveCloudflareContent, deleteCloudflareContent, cloudflareRequest, createCloudflareUser,
 } from "./cloudflare/client"
 import { loadRemoteAppData, loadStructuredAppData, saveRemoteAppData, saveStructuredAppData } from "./supabase/app-data"
 import {
@@ -685,7 +685,7 @@ export function useAppData(currentUserId?: string | null) {
 
   // Activities
   const addActivity = useCallback((act: Omit<Activity, "id" | "createdAt">) => {
-    updateData(d => ({ ...d, activities: [{ ...act, userId: currentUserId ?? act.userId, id: `a${Date.now()}`, createdAt: new Date().toISOString() }, ...d.activities] }))
+    updateData(d => ({ ...d, activities: [{ ...act, userId: currentUserId ?? act.userId, id: `a${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: new Date().toISOString() }, ...d.activities] }))
   }, [currentUserId, updateData])
 
   const deleteActivity = useCallback((id: string) => {
@@ -711,7 +711,7 @@ export function useAppData(currentUserId?: string | null) {
 
   // Finance
   const addFinance = useCallback((rec: Omit<FinanceRecord, "id">) => {
-    updateData(d => ({ ...d, finance: [{ ...rec, userId: currentUserId ?? rec.userId, id: `f${Date.now()}` }, ...d.finance] }))
+    updateData(d => ({ ...d, finance: [{ ...rec, userId: currentUserId ?? rec.userId, id: `f${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }, ...d.finance] }))
   }, [currentUserId, updateData])
 
   const deleteFinance = useCallback((id: string) => {
@@ -863,6 +863,14 @@ export function useAppData(currentUserId?: string | null) {
     updateData(d => ({ ...d, users: [newUser, ...d.users] }))
     return newUser
   }, [data.users, isSupabaseMode, updateData, upsertOAuthUser])
+
+  // Admin-created accounts must not replace the admin's own session.
+  const adminCreateUser = useCallback(async (user: NewUserInput) => {
+    if (!isCloudflareMode) return addUser(user)
+    const created = await createCloudflareUser({ ...user, email: user.email.trim().toLowerCase() })
+    updateData(d => ({ ...d, users: [created, ...d.users.filter(u => u.id !== created.id)] }))
+    return created
+  }, [addUser, updateData])
 
   const updateUser = useCallback(async (id: string, changes: Partial<AppUser>) => {
     if (isCloudflareMode) {
@@ -1026,7 +1034,7 @@ export function useAppData(currentUserId?: string | null) {
     addTask, updateTask, deleteTask,
     addFinance, deleteFinance,
     addBatch, addBatchStage, updateBatch, deleteBatch,
-    authenticateUser, addUser, upsertOAuthUser, updateUser, deleteUser,
+    authenticateUser, addUser, adminCreateUser, upsertOAuthUser, updateUser, deleteUser,
     addArticle, updateArticle, deleteArticle,
     addProduct, updateProduct, deleteProduct,
     updateSiteSettings,
@@ -1039,7 +1047,7 @@ export function useAppData(currentUserId?: string | null) {
     addTask, updateTask, deleteTask,
     addFinance, deleteFinance,
     addBatch, addBatchStage, updateBatch, deleteBatch,
-    authenticateUser, addUser, upsertOAuthUser, updateUser, deleteUser,
+    authenticateUser, addUser, adminCreateUser, upsertOAuthUser, updateUser, deleteUser,
     addArticle, updateArticle, deleteArticle,
     addProduct, updateProduct, deleteProduct,
     updateSiteSettings,

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-thai'
-import { Analytics } from '@vercel/analytics/next'
 import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, DEFAULT_TITLE, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
+import { Toaster } from '@/components/ui/sonner'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -77,7 +77,7 @@ export default function RootLayout({
     <html lang="th" className="bg-background">
       <body className="font-sans antialiased">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <Toaster position="top-center" richColors closeButton offset={16} mobileOffset={{ top: 12 }} />
       </body>
     </html>
   )
